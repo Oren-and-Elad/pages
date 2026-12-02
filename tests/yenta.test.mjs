@@ -34,3 +34,21 @@ test('talk: only my messages and the answers to me, oldest first; waiting until 
   assert.equal(t.waiting, true);
   assert.equal(talk(rows.slice(0, 2), 'u1').waiting, false);
 });
+
+test('voice: the speech language follows the letters; read aloud keeps the matching half and drops emoji', async () => {
+  const { speechLang, aloudText, unheard, INTERVIEW_START } = await import('../yenta/logic.mjs');
+  assert.equal(speechLang('שלום, מה שלומך?'), 'he-IL');
+  assert.equal(speechLang('Hi there'), 'en-US');
+  assert.equal(speechLang(''), 'en-US');
+  assert.equal(aloudText('מחקתי הכל 💘 · Done, all deleted', 'he-IL'), 'מחקתי הכל');
+  assert.equal(aloudText('מחקתי הכל · Done, all deleted', 'en-US'), 'Done, all deleted');
+  assert.equal(aloudText('רק עברית 🎙️'), 'רק עברית');
+  assert.match(INTERVIEW_START, /ראיון/);
+});
+
+test('voice: only answers that arrive while the page is open are read aloud', async () => {
+  const { unheard } = await import('../yenta/logic.mjs');
+  const known = new Set(['a1', 'q1']);
+  const items = [{ id: 'q1', me: true }, { id: 'a1', me: false }, { id: 'q2', me: true }, { id: 'a2', me: false }];
+  assert.deepEqual(unheard(items, known).map((x) => x.id), ['a2']);
+});
