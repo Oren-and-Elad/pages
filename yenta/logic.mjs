@@ -26,40 +26,39 @@ export function message({ name, uid, email, text, guest = false }) {
 // latest message has no answer yet.
 export function talk(rows, uid) {
   const seen = new Set();
-  const out = [];
+  const out = []; const hidden = []; // hidden: the call's plumbing lines, counted only for `waiting`
   for (const r of rows || []) {
     if (!r || seen.has(r.id) || r.kind || r.feedback || r.board || typeof r.text !== 'string') continue;
     const me = r.fromUid === uid;
     if (!me && r.askerUid !== uid) continue;
     seen.add(r.id);
-    out.push({ id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' });
+    const x = { id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' };
+    if (plumbing(x)) { hidden.push(x); continue; }
+    if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
+    out.push(x);
   }
   out.sort((a, b) => a.at - b.at);
-  const lastMine = [...out].reverse().find((x) => x.me);
-  const waiting = !!lastMine && !out.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
+  const all = [...out, ...hidden];
+  const lastMine = all.filter((x) => x.me).sort((a, b) => a.at - b.at).pop();
+  const waiting = !!lastMine && !all.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
   return { items: out, waiting };
 }
 
-// ---- voice (Oren, 2 Dec 2026, #mait; architecture.md B, option V1): the phone's own recogniser and voice ----
+// ---- voice (Oren, 3 Dec 2026, #mait): the interview is a live call with OpenAI's speech-to-speech model (gpt-realtime)
+// over WebRTC, never speech-to-text plus a phone voice. The server answers the start (after the consent line) with a
+// two-minute one-use key inside the answer, `[rt:ek_…]`; the page opens the call with it and tells the server the call id
+// (`rt-call:rtc_…`, answered "🎙️ ✓"), and `rt-end` when it hangs up. Those three plumbing lines are never shown.
 // INTERVIEW_START — the one message the interview button sends; the server answers it with the consent line first.
 export const INTERVIEW_START = '🎙️ ראיון קולי · Voice interview';
-// speechLang — the voice to read a text in: Hebrew when it has more Hebrew letters than Latin ones, else English.
-export function speechLang(text) {
-  const s = String(text || '');
-  const he = (s.match(/[\u0590-\u05FF]/g) || []).length;
-  const en = (s.match(/[A-Za-z]/g) || []).length;
-  return he >= en && he > 0 ? 'he-IL' : 'en-US';
-}
-// aloudText — what is read aloud: only the part in the answer's own language (a bilingual "A · B" line keeps the part
-// that matches the chosen speech language), without emoji.
-export function aloudText(text, lang = 'he-IL') {
-  let s = String(text || '');
-  const parts = s.split(/\s·\s|\n(?=[A-Za-z])/);
-  if (parts.length > 1) { const mine = parts.filter((p) => speechLang(p) === lang); if (mine.length) s = mine.join(' '); }
-  return s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
-}
+const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
+// callKey — the one-use key in an answer, or ''.
+export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
+// plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓".
+export const plumbing = (r) => (r.me && /^rt-(call:|end)/.test(r.text)) || (!r.me && r.text.trim() === '🎙️ ✓');
+// callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
+export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
-// as known when it opens, so only answers that arrive while it is open are read aloud.
+// as known when it opens, so only a call key that arrives while it is open starts a call.
 export function unheard(items, known) {
   return (items || []).filter((x) => !x.me && !known.has(x.id));
 }
@@ -70,7 +69,7 @@ export function opensInInterview({ loaded, items }) {
   return !!loaded && Array.isArray(items) && items.length === 0;
 }
 // askingConsent — true when Yenta's latest answer is the consent line (it ends "(כן / לא)" / "(yes / no)"), so the page
-// shows two buttons; the "yes" tap is also the gesture that lets the phone speak her opening.
+// shows two buttons; the "yes" tap is also the gesture that lets the phone open the microphone and play her voice.
 export function askingConsent(items) {
   const last = (items || [])[(items || []).length - 1];
   return !!last && !last.me && /\((כן \/ לא|yes \/ no)\)/.test(last.text);

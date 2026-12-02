@@ -35,17 +35,24 @@ test('talk: only my messages and the answers to me, oldest first; waiting until 
   assert.equal(talk(rows.slice(0, 2), 'u1').waiting, false);
 });
 
-test('voice: the speech language follows the letters; read aloud keeps the matching half and drops emoji', async () => {
-  const { speechLang, aloudText, unheard, INTERVIEW_START } = await import('../yenta/logic.mjs');
-  assert.equal(speechLang('שלום, מה שלומך?'), 'he-IL');
-  assert.equal(speechLang('Hi there'), 'en-US');
-  assert.equal(speechLang(''), 'en-US');
-  assert.equal(aloudText('מחקתי הכל 💘 · Done, all deleted', 'he-IL'), 'מחקתי הכל');
-  assert.equal(aloudText('מחקתי הכל · Done, all deleted', 'en-US'), 'Done, all deleted');
-  assert.equal(aloudText('רק עברית 🎙️'), 'רק עברית');
-  assert.match(INTERVIEW_START, /ראיון/);
+test('voice: the call key is read from the answer and never shown; the call plumbing lines are hidden', async () => {
+  const { talk, callKey, callIdOf, INTERVIEW_START } = await import('../yenta/logic.mjs');
+  assert.ok(INTERVIEW_START.includes('ראיון'));
+  assert.equal(callKey('🎙️ joining [rt:ek_abc12345]'), 'ek_abc12345'); assert.equal(callKey('no key'), '');
+  assert.equal(callIdOf('/v1/realtime/calls/rtc_u7_EqlGVp3o'), 'rtc_u7_EqlGVp3o'); assert.equal(callIdOf(null), '');
+  const t = (s) => ({ seconds: s });
+  const rows = [
+    { id: 'q1', fromUid: 'u', text: 'כן', createdAt: t(1) },
+    { id: 'a1', askerUid: 'u', questionId: 'q1', text: '🎙️ ינטה עולה לשיחה... [rt:ek_abc12345]', createdAt: t(2) },
+    { id: 'q2', fromUid: 'u', text: 'rt-call:rtc_abcdef', createdAt: t(3) },
+    { id: 'a2', askerUid: 'u', questionId: 'q2', text: '🎙️ ✓', createdAt: t(4) },
+  ];
+  const { items, waiting } = talk(rows, 'u');
+  assert.deepEqual(items.map((x) => x.id), ['q1', 'a1']);
+  assert.equal(items[1].key, 'ek_abc12345'); assert.ok(!items[1].text.includes('ek_'));
+  assert.equal(waiting, false);
+  assert.equal(talk(rows.slice(0, 3), 'u').waiting, true); // the call id is not answered yet
 });
-
 test('voice: only answers that arrive while the page is open are read aloud', async () => {
   const { unheard } = await import('../yenta/logic.mjs');
   const known = new Set(['a1', 'q1']);
