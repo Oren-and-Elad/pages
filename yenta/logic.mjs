@@ -74,3 +74,10 @@ export function askingConsent(items) {
   const last = (items || [])[(items || []).length - 1];
   return !!last && !last.me && /\((כן \/ לא|yes \/ no)\)/.test(last.text);
 }
+
+// ---- a returning person continues (Oren, 3 Dec 2026, #mait): the server counts the 15 minutes across calls and opens a
+// later call with "welcome back" and the next part, so the button says "continue" once the person has talked.
+// voiceLabel — the voice button's words: the full interview for a first visit, "continue" after any message of theirs.
+export const voiceLabel = (items) => ((items || []).some((x) => x.me)
+  ? '🎙️ להמשיך עם ינטה · Continue with Yenta'
+  : '🎙️ ראיון קולי · Voice interview (15 min)');
