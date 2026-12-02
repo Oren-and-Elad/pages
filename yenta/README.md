@@ -22,3 +22,12 @@ once: the page sends the interview start, the server shows the consent line with
 microphone and the call, and Yenta speaks first. A returning person lands in the chat. The
 interview's goal, character and prompt live in `~/god-work/mait/interview.md`; the server reads its prompt block on
 every interview turn.
+
+**The face and the screen (Oren, 3 Dec 2026, #mait: "very dry", "she needs a face").** The page follows the chosen design
+v5 (`~/god-work/mait/design/v5.html`, decided 2 Dec): cream, ink, red and mustard, Secular One and Heebo, and Yenta drawn
+as an aunt (`face.mjs`). Voice first: everyone lands on her face, a speech bubble with her latest line and the big round
+mic; "לכתוב במקום · Write instead" opens the same talk as text, and the small mic beside the text box goes back. Her face
+is calm and alive: she breathes slowly and blinks; on a call she leans in and listens while the person speaks, her mouth
+moves with her voice while she answers (the call's sound level), she winks at the consent question and thinks while a
+written answer is on its way (`mood()` in `logic.mjs`). Hebrew by default; English when the phone is not in Hebrew or
+the address ends `?lang=en`. Reduced motion turns the breathing and the pulse off.

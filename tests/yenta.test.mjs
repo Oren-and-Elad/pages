@@ -72,9 +72,53 @@ test('the opening: a first visit opens the interview; the consent line shows its
   assert.equal(askingConsent([]), false);
 });
 
-test('voice button: the full interview on a first visit, "continue" once the person has talked (Oren, 3 Dec 2026)', async () => {
+test('mic label: "talk to me" on a first visit, "continue" once the person has talked; Hebrew and English (Oren, 3 Dec 2026)', async () => {
   const { voiceLabel } = await import('../yenta/logic.mjs');
-  assert.match(voiceLabel([]), /15 min/);
-  assert.match(voiceLabel([{ me: false, text: 'hi' }]), /15 min/);
-  assert.match(voiceLabel([{ me: true, text: 'שלום' }]), /להמשיך עם ינטה/);
+  assert.equal(voiceLabel([]), 'דברו איתי');
+  assert.equal(voiceLabel([{ me: false, text: 'hi' }], 'en'), 'Talk to me');
+  assert.equal(voiceLabel([{ me: true, text: 'שלום' }]), 'להמשיך עם ינטה');
+  assert.equal(voiceLabel([{ me: true, text: 'hi' }], 'en'), 'Continue with Yenta');
+});
+
+test("Yenta's face: she talks while she speaks, listens on an open line, winks at consent, thinks while an answer is on its way", async () => {
+  const { mood } = await import('../yenta/logic.mjs');
+  assert.equal(mood({ call: true, speaking: true }), 'talk');
+  assert.equal(mood({ call: true, speaking: false }), 'listen');
+  assert.equal(mood({ call: true, consent: true, waiting: true }), 'listen'); // the call wins
+  assert.equal(mood({ consent: true }), 'wink');
+  assert.equal(mood({ waiting: true }), 'nu');
+  assert.equal(mood({ ended: true }), 'proud');
+  assert.equal(mood({}), 'smile'); // at rest: a soft smile, never an open mouth
+});
+
+test("Yenta's face: every mood has eyes, a mouth and a hand; the drawing carries the three groups the page swaps", async () => {
+  const { MOODS, EYES, MOUTH, HAND, yentaSvg } = await import('../yenta/face.mjs');
+  const { mood } = await import('../yenta/logic.mjs');
+  for (const m of MOODS) { assert.ok(EYES[m]); assert.ok(MOUTH[m]); assert.equal(typeof HAND[m], 'string'); }
+  for (const s of [{}, { call: true }, { call: true, speaking: true }, { consent: true }, { waiting: true }, { ended: true }]) assert.ok(MOODS.includes(mood(s)));
+  const svg = yentaSvg('listen');
+  for (const id of ['yhead', 'yeyes', 'ymouth', 'yhand']) assert.match(svg, new RegExp(`id="${id}"`));
+  assert.match(yentaSvg('talk'), /id="lips"/); // the mouth the page moves with her voice
+  assert.equal(yentaSvg('nope'), yentaSvg('smile'));
+});
+
+test('language and the bubble: ?lang wins, else the phone; her latest line is the bubble', async () => {
+  const { pickLang, lastYenta, TEXT } = await import('../yenta/logic.mjs');
+  assert.equal(pickLang('?lang=en', 'he-IL'), 'en'); assert.equal(pickLang('?x=1&lang=he', 'en-AU'), 'he');
+  assert.equal(pickLang('', 'he-IL'), 'he'); assert.equal(pickLang('', 'iw'), 'he'); assert.equal(pickLang('', 'en-US'), 'en');
+  assert.deepEqual(Object.keys(TEXT.he).sort(), Object.keys(TEXT.en).sort());
+  assert.equal(lastYenta([{ me: false, text: 'a' }, { me: true, text: 'b' }, { me: false, text: 'c' }, { me: true, text: 'd' }]), 'c');
+  assert.equal(lastYenta([{ me: true, text: 'x' }]), '');
+});
+
+test('one language per bubble: a line written twice shows only the person\'s language; anything else as it is', async () => {
+  const { oneLang } = await import('../yenta/logic.mjs');
+  const dot = 'תודה על השיחה! · Thank you for the talk!';
+  assert.equal(oneLang(dot, 'he'), 'תודה על השיחה!'); assert.equal(oneLang(dot, 'en'), 'Thank you for the talk!');
+  const lines = 'לפני שמתחילים... מסכים/ה? (כן / לא)\nBefore we start... Agree? (yes / no)';
+  assert.equal(oneLang(lines, 'en'), 'Before we start... Agree? (yes / no)');
+  assert.equal(oneLang('🎙️ ינטה עולה לשיחה... · Yenta is joining the call...', 'he'), '🎙️ ינטה עולה לשיחה...');
+  assert.equal(oneLang('שלום Rachel, מה נשמע?', 'en'), 'שלום Rachel, מה נשמע?'); // mixed in one line: as it is
+  assert.equal(oneLang('Just English.', 'he'), 'Just English.');
+  assert.equal(oneLang('', 'he'), '');
 });
