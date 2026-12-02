@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, speechLang, aloudText, unheard } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, speechLang, aloudText, unheard, opensInInterview, askingConsent } from './logic.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
 const app = initializeApp(FIREBASE);
@@ -14,15 +14,15 @@ const say = (t) => { $('msg').textContent = t; };
 let me = null; let stops = [];
 const rows = { a: [], b: [] };
 const loaded = { a: false, b: false }; // both sides read once ⇒ what is on screen is history, never read aloud
-const known = new Set(); let primed = false;
+const known = new Set(); let primed = false; let opened = false; // opened: this sign-in already started the first interview
 
 $('google').onclick = () => { say(''); signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => say(e?.code === 'auth/popup-blocked' ? 'הדפדפן חסם את החלון. Allow pop-ups and try again.' : 'הכניסה לא הצליחה. Sign-in failed.')); };
 $('pwgo').onclick = () => { say(''); signInWithEmailAndPassword(auth, $('em').value.trim(), $('pw').value).catch(() => say('אימייל או סיסמה לא נכונים. Wrong email or password.')); };
 $('out').onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async (user) => {
-  stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false;
-  $('chat').hidden = $('ask').hidden = $('out').hidden = $('voicebar').hidden = true; $('in').hidden = false;
+  stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
+  $('chat').hidden = $('ask').hidden = $('out').hidden = $('voicebar').hidden = $('consent').hidden = true; $('in').hidden = false;
   if (!user) return;
   say('רגע... · One moment...');
   let director = null;
@@ -46,10 +46,15 @@ onAuthStateChanged(auth, async (user) => {
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
   const c = $('chat'); c.textContent = '';
-  if (!items.length) items.push({ me: false, text: 'היי! אני ינטה. ספרו לי קצת על עצמכם ונתחיל 💘\nHi! I\'m Yenta. Tell me a little about yourself and we\'ll begin.' });
+  // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
+  // line, its "yes" button is the tap that lets the phone speak, and Yenta's opening is read aloud. A returning person
+  // lands in their chat as it was.
+  if (!opened && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; aloud = true; localStorage.setItem('yenta-aloud', 'on'); showAloud(); send(INTERVIEW_START); }
+  if (!items.length) items.push({ me: false, text: 'רגע, ינטה מתכוננת לראיון... · Yenta is getting ready...' });
   for (const x of items) { const b = document.createElement('div'); b.className = `b ${x.me ? 'me' : 'them'}`; b.dir = 'auto'; b.textContent = x.text; c.appendChild(b); }
   if (waiting) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = 'ינטה כותבת... · Yenta is typing...'; c.appendChild(t); }
   $('go').disabled = waiting;
+  $('consent').hidden = waiting || !askingConsent(items);
   c.scrollTop = c.scrollHeight;
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }
   for (const x of unheard(items, known)) { known.add(x.id); if (aloud) speak(x.text); }
@@ -76,6 +81,9 @@ const showAloud = () => { $('aloud').setAttribute('aria-pressed', String(aloud))
 showLang(); showAloud();
 $('lang').onclick = () => { lang = lang === 'he-IL' ? 'en-US' : 'he-IL'; localStorage.setItem('yenta-lang', lang); showLang(); };
 $('aloud').onclick = () => { aloud = !aloud; localStorage.setItem('yenta-aloud', aloud ? 'on' : 'off'); showAloud(); if (!aloud) window.speechSynthesis?.cancel(); };
+const consent = async (yes) => { if (yes) { unlock(); aloud = true; localStorage.setItem('yenta-aloud', 'on'); showAloud(); } $('consent').hidden = true; await send(yes ? 'כן' : 'לא'); };
+$('cyes').onclick = () => consent(true);
+$('cno').onclick = () => consent(false);
 $('iv').onclick = async () => { unlock(); aloud = true; localStorage.setItem('yenta-aloud', 'on'); showAloud(); await send(INTERVIEW_START); };
 
 function speak(text, quick = false) {

@@ -52,3 +52,15 @@ test('voice: only answers that arrive while the page is open are read aloud', as
   const items = [{ id: 'q1', me: true }, { id: 'a1', me: false }, { id: 'q2', me: true }, { id: 'a2', me: false }];
   assert.deepEqual(unheard(items, known).map((x) => x.id), ['a2']);
 });
+
+test('the opening: a first visit opens the interview; the consent line shows its two buttons', async () => {
+  const { opensInInterview, askingConsent } = await import('../yenta/logic.mjs');
+  assert.equal(opensInInterview({ loaded: true, items: [] }), true);
+  assert.equal(opensInInterview({ loaded: false, items: [] }), false);
+  assert.equal(opensInInterview({ loaded: true, items: [{ me: true, text: 'hi' }] }), false);
+  const consent = 'לפני שמתחילים... מסכים/ה? (כן / לא)\nBefore we start: ... Agree? (yes / no)';
+  assert.equal(askingConsent([{ me: true, text: 'x' }, { me: false, text: consent }]), true);
+  assert.equal(askingConsent([{ me: false, text: consent }, { me: true, text: 'כן' }]), false);
+  assert.equal(askingConsent([{ me: false, text: 'מה שלומך?' }]), false);
+  assert.equal(askingConsent([]), false);
+});
