@@ -32,6 +32,12 @@
   #in details { color: var(--muted); font-size: 14px; }
   #in input { display: block; width: 260px; margin: 6px auto; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; direction: ltr; }
   #msg { color: var(--accent); min-height: 1.5em; }
+  #voicebar { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px 0; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: wrap; }
+  #voicebar button { background: var(--tint); color: var(--accent); border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 15px; cursor: pointer; }
+  #voicebar button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  #mic { background: var(--tint) !important; color: var(--accent) !important; border: 2px solid var(--accent) !important; padding: 0 14px !important; font-size: 22px !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  #mic.on { background: var(--accent) !important; color: #fff !important; }
+  form#ask { border-top: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -49,7 +55,8 @@
   <div id="msg" role="status"></div>
 </section>
 <main id="chat" hidden aria-live="polite"></main>
-<form id="ask" hidden><textarea id="q" rows="1" maxlength="2000" placeholder="כתבו לינטה · Write to Yenta" dir="auto"></textarea><button id="go">שליחה</button></form>
+<div id="voicebar" hidden><button id="iv" type="button">🎙️ ראיון קולי · Voice interview (15 min)</button><button id="lang" type="button" title="שפת הדיבור · speech language">עברית</button><button id="aloud" type="button" aria-pressed="true">🔊 הקראה · Read aloud</button></div>
+<form id="ask" hidden><button id="mic" type="button" hidden aria-label="החזיקו כדי לדבר · Hold to talk" title="החזיקו כדי לדבר · Hold to talk">🎤</button><textarea id="q" rows="1" maxlength="2000" placeholder="כתבו לינטה · Write to Yenta" dir="auto"></textarea><button id="go">שליחה</button></form>
 <script type="module" src="app.js"></script>
 </body>
 </html>

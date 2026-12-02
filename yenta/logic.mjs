@@ -39,3 +39,27 @@ export function talk(rows, uid) {
   const waiting = !!lastMine && !out.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
   return { items: out, waiting };
 }
+
+// ---- voice (Oren, 2 Dec 2026, #mait; architecture.md B, option V1): the phone's own recogniser and voice ----
+// INTERVIEW_START — the one message the interview button sends; the server answers it with the consent line first.
+export const INTERVIEW_START = '🎙️ ראיון קולי · Voice interview';
+// speechLang — the voice to read a text in: Hebrew when it has more Hebrew letters than Latin ones, else English.
+export function speechLang(text) {
+  const s = String(text || '');
+  const he = (s.match(/[\u0590-\u05FF]/g) || []).length;
+  const en = (s.match(/[A-Za-z]/g) || []).length;
+  return he >= en && he > 0 ? 'he-IL' : 'en-US';
+}
+// aloudText — what is read aloud: only the part in the answer's own language (a bilingual "A · B" line keeps the part
+// that matches the chosen speech language), without emoji.
+export function aloudText(text, lang = 'he-IL') {
+  let s = String(text || '');
+  const parts = s.split(/\s·\s|\n(?=[A-Za-z])/);
+  if (parts.length > 1) { const mine = parts.filter((p) => speechLang(p) === lang); if (mine.length) s = mine.join(' '); }
+  return s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
+}
+// unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
+// as known when it opens, so only answers that arrive while it is open are read aloud.
+export function unheard(items, known) {
+  return (items || []).filter((x) => !x.me && !known.has(x.id));
+}
