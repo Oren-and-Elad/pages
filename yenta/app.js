@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel } from './logic.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
 const app = initializeApp(FIREBASE);
@@ -55,6 +55,7 @@ function draw() {
   for (const x of items) { const b = document.createElement('div'); b.className = `b ${x.me ? 'me' : 'them'}`; b.dir = 'auto'; b.textContent = x.text; c.appendChild(b); }
   if (waiting) { const t = document.createElement('div'); t.className = 'typing'; t.textContent = 'ינטה כותבת... · Yenta is typing...'; c.appendChild(t); }
   $('go').disabled = waiting;
+  $('iv').textContent = voiceLabel(items);
   $('consent').hidden = waiting || !askingConsent(items);
   c.scrollTop = c.scrollHeight;
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }

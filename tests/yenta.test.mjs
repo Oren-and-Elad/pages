@@ -71,3 +71,10 @@ test('the opening: a first visit opens the interview; the consent line shows its
   assert.equal(askingConsent([{ me: false, text: 'מה שלומך?' }]), false);
   assert.equal(askingConsent([]), false);
 });
+
+test('voice button: the full interview on a first visit, "continue" once the person has talked (Oren, 3 Dec 2026)', async () => {
+  const { voiceLabel } = await import('../yenta/logic.mjs');
+  assert.match(voiceLabel([]), /15 min/);
+  assert.match(voiceLabel([{ me: false, text: 'hi' }]), /15 min/);
+  assert.match(voiceLabel([{ me: true, text: 'שלום' }]), /להמשיך עם ינטה/);
+});
