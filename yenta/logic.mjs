@@ -76,8 +76,58 @@ export function askingConsent(items) {
 }
 
 // ---- a returning person continues (Oren, 3 Dec 2026, #mait): the server counts the 15 minutes across calls and opens a
-// later call with "welcome back" and the next part, so the button says "continue" once the person has talked.
-// voiceLabel — the voice button's words: the full interview for a first visit, "continue" after any message of theirs.
-export const voiceLabel = (items) => ((items || []).some((x) => x.me)
-  ? '🎙️ להמשיך עם ינטה · Continue with Yenta'
-  : '🎙️ ראיון קולי · Voice interview (15 min)');
+// later call with "welcome back" and the next part, so the mic says "continue" once the person has talked.
+// voiceLabel — the words under the big mic: talk to me on a first visit, "continue" after any message of theirs.
+export const voiceLabel = (items, lang = 'he') => {
+  const more = (items || []).some((x) => x.me);
+  return lang === 'en' ? (more ? 'Continue with Yenta' : 'Talk to me') : (more ? 'להמשיך עם ינטה' : 'דברו איתי');
+};
+
+// ---- Yenta's face (Oren, 3 Dec 2026, #mait: "she needs a face"; design v5, decided 2 Dec). One focal point, calm.
+// mood — which face she shows: speaking on the call → talk (her mouth moves with her voice); the person speaking or the
+// line open and quiet → listen (the page leans her head in while the person speaks); asking consent → wink; her answer to a written message on its way → nu (thinking); a
+// call just ended → proud; otherwise smile (her face at rest).
+export function mood({ call = false, speaking = false, waiting = false, consent = false, ended = false } = {}) {
+  if (call) return speaking ? 'talk' : 'listen';
+  if (consent) return 'wink';
+  if (waiting) return 'nu';
+  if (ended) return 'proud';
+  return 'smile';
+}
+// lastYenta — her latest shown line (the speech bubble when no call is on), or ''.
+export function lastYenta(items) {
+  const x = [...(items || [])].reverse().find((i) => !i.me);
+  return x ? x.text : '';
+}
+// pickLang — 'en' when the address asks for it (?lang=en) or the phone is not in Hebrew; else 'he'.
+export function pickLang(search = '', navLang = 'he') {
+  const q = /[?&]lang=(he|en)\b/.exec(String(search || ''));
+  if (q) return q[1];
+  return /^(he|iw)\b/i.test(String(navLang || '')) ? 'he' : 'en';
+}
+// oneLang — the server writes many lines twice, Hebrew and English ("עברית · English", or a Hebrew line then an English
+// line); the bubble shows the person's language only. Anything that is not cleanly one of each is shown as it is.
+const HEB = /[\u0590-\u05FF]/; const LAT = /[A-Za-z]/;
+const sideOf = (t) => (HEB.test(t) && !LAT.test(t.replace(/[^\u0590-\u05FFA-Za-z]/g, '').replace(/[\u0590-\u05FF]/g, '')) ? 'he' : (!HEB.test(t) && LAT.test(t) ? 'en' : ''));
+export function oneLang(text, lang = 'he') {
+  const t = String(text || '');
+  for (const sep of ['\n', ' · ']) {
+    const parts = t.split(sep).map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2) continue;
+    const sides = parts.map(sideOf);
+    if (sides.includes('') || !sides.includes('he') || !sides.includes('en')) continue;
+    const first = sides.indexOf('he') < sides.indexOf('en') ? 'he' : 'en';
+    if (sides.some((x, i) => i > 0 && x === first && sides[i - 1] !== first)) continue; // interleaved: not one of each
+    return parts.filter((_, i) => sides[i] === lang).join(sep === '\n' ? '\n' : ' ');
+  }
+  return t;
+}
+// TEXT — every fixed word on the page, Hebrew and English.
+export const TEXT = {
+  he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
+    write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
+    lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
+  en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
+    write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
+    lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
+};
