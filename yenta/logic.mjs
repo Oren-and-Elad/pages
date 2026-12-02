@@ -63,3 +63,15 @@ export function aloudText(text, lang = 'he-IL') {
 export function unheard(items, known) {
   return (items || []).filter((x) => !x.me && !known.has(x.id));
 }
+
+// ---- the opening (Oren, 3 Dec 2026, #mait): a first-time person lands in the voice interview, a returning one in the chat
+// opensInInterview — true once both sides are read and the person has no conversation yet (a first visit).
+export function opensInInterview({ loaded, items }) {
+  return !!loaded && Array.isArray(items) && items.length === 0;
+}
+// askingConsent — true when Yenta's latest answer is the consent line (it ends "(כן / לא)" / "(yes / no)"), so the page
+// shows two buttons; the "yes" tap is also the gesture that lets the phone speak her opening.
+export function askingConsent(items) {
+  const last = (items || [])[(items || []).length - 1];
+  return !!last && !last.me && /\((כן \/ לא|yes \/ no)\)/.test(last.text);
+}

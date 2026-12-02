@@ -38,6 +38,9 @@
   #mic { background: var(--tint) !important; color: var(--accent) !important; border: 2px solid var(--accent) !important; padding: 0 14px !important; font-size: 22px !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
   #mic.on { background: var(--accent) !important; color: #fff !important; }
   form#ask { border-top: 0; }
+  #consent { display: flex; gap: 10px; justify-content: center; padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+  #consent button { background: var(--accent); color: #fff; border: 0; border-radius: 22px; padding: 0 20px; font: inherit; font-weight: bold; min-height: 48px; cursor: pointer; }
+  #consent #cno { background: var(--tint); color: var(--accent); border: 1px solid var(--line); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -55,6 +58,7 @@
   <div id="msg" role="status"></div>
 </section>
 <main id="chat" hidden aria-live="polite"></main>
+<div id="consent" hidden><button id="cyes" type="button">כן, מתחילים · Yes, let's start</button><button id="cno" type="button">לא · No</button></div>
 <div id="voicebar" hidden><button id="iv" type="button">🎙️ ראיון קולי · Voice interview (15 min)</button><button id="lang" type="button" title="שפת הדיבור · speech language">עברית</button><button id="aloud" type="button" aria-pressed="true">🔊 הקראה · Read aloud</button></div>
 <form id="ask" hidden><button id="mic" type="button" hidden aria-label="החזיקו כדי לדבר · Hold to talk" title="החזיקו כדי לדבר · Hold to talk">🎤</button><textarea id="q" rows="1" maxlength="2000" placeholder="כתבו לינטה · Write to Yenta" dir="auto"></textarea><button id="go">שליחה</button></form>
 <script type="module" src="app.js"></script>
