@@ -53,8 +53,9 @@ export const INTERVIEW_START = '🎙️ ראיון קולי · Voice interview';
 const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 // callKey — the one-use key in an answer, or ''.
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
-// plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓".
-export const plumbing = (r) => (r.me && /^rt-(call:|end)/.test(r.text)) || (!r.me && r.text.trim() === '🎙️ ✓');
+// plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
+// subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|push-sub:)/.test(r.text)) || (!r.me && ['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -122,6 +123,65 @@ export function oneLang(text, lang = 'he') {
   }
   return t;
 }
+// ---- the permissions step (Oren, #mait, 3 Dec 2026: nothing starts before every permission the app needs is granted).
+// It runs after sign-in and the consent line, before any talk: one calm screen per permission, Yenta saying why in one
+// line, and the page does not go on until each is granted (or shows what to do when one was refused).
+// VAPID_PUBLIC — the public half of the push key pair made on the Mac (proto/push.mjs keys); the private half never leaves it.
+export const VAPID_PUBLIC = 'BCX3EOLr8wXKhloAHXoZ6eJSwWleQ6cNXA9P-xtL-uRz-gxiwJMgA8Aev0YwXLSAhUqLrwv1wfbyye8a6kmaGbM';
+// device — { ios, android, standalone } from the browser: an iPad reports itself as a Mac with a touch screen.
+export function device({ ua = '', touch = 0, standalone = false } = {}) {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
+  return { ios, android: /Android/.test(ua), standalone: !!standalone };
+}
+// nextPerm — the next screen to show, or 'ok' when everything is in place. Order: install to the home screen (an
+// iPhone only: Web Push works there only from the home-screen app, iOS 16.4+), then the microphone, then notifications
+// (granted AND subscribed). mic: granted|denied|prompt|unknown; notif: granted|denied|default|unsupported.
+export function nextPerm({ ios = false, standalone = false, mic = 'unknown', notif = 'default', subscribed = false } = {}) {
+  if (ios && !standalone) return 'install';
+  if (mic !== 'granted') return 'mic';
+  if (notif !== 'granted' || !subscribed) return 'notif';
+  return 'ok';
+}
+// gateNow — whether the permissions step stands before the talk now: a returning person (who already said yes to the
+// consent line) meets it as soon as the talk is read; a first-time person meets it at the consent line's "yes".
+export const gateNow = ({ loaded, items }) => !!loaded && Array.isArray(items) && items.length > 0 && !askingConsent(items);
+// subLine — the plumbing message that carries a push subscription to the server (stored per uid on the Mac).
+export const subLine = (sub) => `push-sub:${JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys })}`;
+// b64urlBytes — the VAPID public key as the bytes pushManager.subscribe wants.
+export function b64urlBytes(s) {
+  const b = String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (String(s).length % 4)) % 4);
+  const bin = atob(b); return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+// PERM — the words of each screen: a title, Yenta's one line why, the button, and what to do when it was refused.
+export const PERM = {
+  he: {
+    step: (n, of) => `שלב ${n} מתוך ${of}`,
+    install: { title: 'קודם, ינטה על המסך הראשי', why: 'ככה אוכל לשלוח לך הודעה כשמשהו חדש מחכה לך. באייפון זה עובד רק מהמסך הראשי.',
+      how: ['לחצו על כפתור השיתוף ⬆︎ בתחתית ספארי', 'גללו ובחרו "הוספה למסך הבית"', 'לחצו "הוספה", ואז פתחו את ינטה מהאייקון שלה'],
+      btn: '', denied: 'לא רואים "הוספה למסך הבית"? פתחו את הקישור בספארי (לא מתוך וואטסאפ או ג׳ימייל). צריך iOS 16.4 ומעלה.' },
+    mic: { title: 'המיקרופון', why: 'אנחנו מדברות בקול, אז אני צריכה לשמוע אותך. רק כשאת/ה בשיחה איתי.', btn: 'לאשר מיקרופון',
+      denied: { ios: 'המיקרופון חסום. הגדרות ← ספארי ← מיקרופון ← לאפשר, ואז לחזור לכאן.', android: 'המיקרופון חסום. לחצו על המנעול ליד הכתובת ← הרשאות ← מיקרופון ← לאפשר.', desktop: 'המיקרופון חסום. לחצו על המנעול ליד הכתובת ← מיקרופון ← לאפשר, ורעננו.' } },
+    notif: { title: 'התראות', why: 'כשאמצא לך מישהו, או כשיהיה סבב חדש, אשלח לך הודעה קטנה. בלי ספאם, מבטיחה.', btn: 'לאשר התראות',
+      denied: { ios: 'ההתראות חסומות. הגדרות ← התראות ← ינטה ← לאפשר, ואז לחזור לכאן.', android: 'ההתראות חסומות. לחצו על המנעול ליד הכתובת ← הרשאות ← התראות ← לאפשר.', desktop: 'ההתראות חסומות. לחצו על המנעול ליד הכתובת ← התראות ← לאפשר, ורעננו.' },
+      unsupported: 'הדפדפן הזה לא יודע לקבל התראות. פתחו את הקישור בכרום (אנדרואיד או מחשב) או בספארי (אייפון).' },
+    again: 'בדקתי, לנסות שוב', failed: 'משהו לא הצליח, נסו שוב.',
+  },
+  en: {
+    step: (n, of) => `Step ${n} of ${of}`,
+    install: { title: 'First, put me on your home screen', why: "That's how I can tell you when something new is waiting. On an iPhone it only works from the home screen.",
+      how: ['Tap the Share button ⬆︎ at the bottom of Safari', 'Scroll and choose "Add to Home Screen"', 'Tap "Add", then open Yenta from her icon'],
+      btn: '', denied: 'No "Add to Home Screen"? Open the link in Safari itself (not inside WhatsApp or Gmail). It needs iOS 16.4 or later.' },
+    mic: { title: 'The microphone', why: 'We talk out loud, so I need to hear you. Only while you are on a call with me.', btn: 'Allow the microphone',
+      denied: { ios: 'The microphone is blocked. Settings → Safari → Microphone → Allow, then come back.', android: 'The microphone is blocked. Tap the lock by the address → Permissions → Microphone → Allow.', desktop: 'The microphone is blocked. Click the lock by the address → Microphone → Allow, and reload.' } },
+    notif: { title: 'Notifications', why: "When I find you someone, or there's a new round, I'll send you a little note. No spam, promise.", btn: 'Allow notifications',
+      denied: { ios: 'Notifications are blocked. Settings → Notifications → Yenta → Allow, then come back.', android: 'Notifications are blocked. Tap the lock by the address → Permissions → Notifications → Allow.', desktop: 'Notifications are blocked. Click the lock by the address → Notifications → Allow, and reload.' },
+      unsupported: "This browser can't receive notifications. Open the link in Chrome (Android or computer) or Safari (iPhone)." },
+    again: "I've done it, try again", failed: 'Something went wrong, try again.',
+  },
+};
+// steps — the screens this device walks through, for "step n of m" (on an iPhone the home-screen step counts as the first).
+export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'] : ['mic', 'notif']);
+
 // TEXT — every fixed word on the page, Hebrew and English.
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
