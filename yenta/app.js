@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -328,7 +328,7 @@ const swReady = 'serviceWorker' in navigator ? navigator.serviceWorker.register(
 const DEV = device({ ua: navigator.userAgent, touch: navigator.maxTouchPoints || 0, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true });
 const PT = PERM[LANG];
 const KIND = DEV.ios ? 'ios' : (DEV.android ? 'android' : 'desktop');
-const gate = { passed: false, then: null, busy: false };
+const gate = { passed: false, then: null, busy: false, last: '' };
 const refused = new Set(); // a prompt the person said no to in this visit
 let pushErr = ''; // why the push registration failed on this device, this visit
 async function micState() {
@@ -351,8 +351,8 @@ async function runGate(then) {
   try {
     const st = await permState();
     const step = nextPerm(st);
-    if (step === 'ok') { gate.passed = true; showPerm(null); syncSub(st.sub); const t = gate.then; gate.then = null; if (t) t(); return; }
-    showPerm(step, st);
+    if (step === 'ok') { gate.passed = true; showPerm(null); syncSub(st.sub); const t = gate.then; gate.then = null; if (t) t(); gate.last = 'ok'; return 'ok'; }
+    showPerm(step, st); return (gate.last = step + ':' + st.mic + ':' + st.notif);
   } finally { gate.busy = false; }
 }
 function showPerm(step, st = {}) {
@@ -362,13 +362,13 @@ function showPerm(step, st = {}) {
   $('pdots').innerHTML = list.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   $('pstep').textContent = PT.step(n, list.length);
   $('pface').innerHTML = yentaSvg({ install: 'smile', mic: 'listen', notif: 'wink' }[step]);
-  const w = PT[step];
+  const w = PT[step]; const v = permView({ step, kind: KIND, mic: st.mic, notif: st.notif, refused: [...refused], lang: LANG });
   $('ptitle').textContent = w.title; $('pwhy').textContent = w.why;
-  $('phow').hidden = step !== 'install'; $('phow').innerHTML = step === 'install' ? w.how.map((x) => `<li>${x}</li>`).join('') : '';
-  const blocked = step === 'notif' && st.notif === 'unsupported' ? w.unsupported : ((step === 'mic' && st.mic === 'denied') || (step === 'notif' && (st.notif === 'denied' || refused.has('notif'))) ? w.denied[KIND] : '');
-  $('pgo').hidden = step === 'install' || !!blocked; $('pgo').textContent = w.btn || ''; $('pgo').dataset.step = step;
-  $('phelp').hidden = !(blocked || step === 'install'); $('phelp').classList.toggle('tip', step === 'install' && !blocked); $('phelp').textContent = step === 'install' ? w.denied : blocked;
-  $('pagain').hidden = !blocked; $('pagain').textContent = PT.again;
+  $('phow').hidden = !v.how.length; $('phow').innerHTML = v.how.map((x) => `<li>${x}</li>`).join('');
+  $('pgo').hidden = !v.go; $('pgo').textContent = w.btn || ''; $('pgo').dataset.step = step;
+  $('phelp').hidden = !v.help; $('phelp').classList.toggle('tip', !!v.tip); $('phelp').textContent = v.help || '';
+  $('pagain').hidden = !v.again; $('pagain').textContent = PT.again;
+  return v;
 }
 $('pgo').onclick = async () => {
   const step = $('pgo').dataset.step; $('pgo').disabled = true;
@@ -377,7 +377,7 @@ $('pgo').onclick = async () => {
       try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach((t) => t.stop()); localStorage.setItem('yenta-mic-ok', '1'); refused.delete('mic'); }
       catch { refused.add('mic'); }
     } else if (step === 'notif') {
-      const p = await Notification.requestPermission();
+      const p = await askTimed(() => Notification.requestPermission());
       if (p !== 'granted') refused.add('notif');
       else {
         refused.delete('notif');
@@ -399,7 +399,14 @@ $('pgo').onclick = async () => {
   $('pgo').disabled = false;
   runGate(gate.then);
 };
-$('pagain').onclick = () => { refused.clear(); runGate(gate.then); };
+// "I've done it": every tap answers. If nothing changed, the screen says so instead of silently drawing itself again
+// (Oren's Android, 3 Dec: the phone blocked Chrome's notifications and the button looked dead).
+$('pagain').onclick = async () => {
+  const before = gate.last; $('pagain').disabled = true; say('');
+  refused.clear();
+  try { const now = await runGate(gate.then); if (now && now !== 'ok' && now === before) say(PT.still); }
+  finally { $('pagain').disabled = false; }
+};
 // syncSub — the device's subscription reaches the Mac once per person and device (and again if it changes)
 async function syncSub(sub) {
   if (!sub || !me) return;

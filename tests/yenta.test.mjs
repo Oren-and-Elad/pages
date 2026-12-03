@@ -176,3 +176,32 @@ test('a failed push registration sends only its error name to the Mac, as a hidd
   assert.equal(pushErrLine({ name: '!!!' }), 'push-err:Error');
   assert.equal(plumbing({ me: true, text: 'push-err:NotAllowedError' }), true);
 });
+
+// Oren's Android (3 Dec 2026): the phone's Chrome "Sites" notification channel was off, so Chrome answered 'denied' at
+// once with no prompt and the screen looked dead. The denied-at-once road must show the phone's own steps, keep the
+// "I've done it" button, and never leave the ask button locked by a prompt that does not answer.
+import { permView, askTimed } from '../yenta/logic.mjs';
+test('permView: a notification denied at once on Android shows the phone road (Apps → Chrome → Sites), the site toggle, reopen', () => {
+  for (const lang of ['he', 'en']) {
+    for (const st of [{ notif: 'denied' }, { notif: 'default', refused: ['notif'] }]) {
+      const v = permView({ step: 'notif', kind: 'android', mic: 'granted', lang, ...st });
+      assert.equal(v.go, false); assert.equal(v.again, true); assert.ok(v.help);
+      assert.equal(v.how.length, 3);
+      assert.match(v.how[0], /Chrome/); assert.match(v.how[0], /Sites/);
+      assert.match(v.how[1], lang === 'he' ? /המנעול/ : /lock/);
+      assert.match(v.how[2], lang === 'he' ? /מחדש/ : /again/);
+    }
+  }
+  // iPhone and computer keep their one line; a fresh Android ask shows only the button
+  assert.equal(permView({ step: 'notif', kind: 'ios', notif: 'denied' }).how.length, 0);
+  assert.deepEqual(permView({ step: 'notif', kind: 'android', notif: 'default' }), { go: true, help: '', tip: false, how: [], again: false });
+  // every blocked screen has a way to answer a tap: the ask button or "I've done it"
+  for (const kind of ['ios', 'android', 'desktop']) for (const step of ['mic', 'notif']) for (const s of ['denied', 'default', 'unsupported']) {
+    const v = permView({ step, kind, mic: s === 'unsupported' ? 'denied' : s, notif: s });
+    assert.ok(v.go || v.again, `${kind}/${step}/${s} leaves no button`);
+  }
+});
+test('askTimed: a prompt that never answers ends as default; one that answers at once passes through', async () => {
+  assert.equal(await askTimed(() => new Promise(() => {}), 20), 'default');
+  assert.equal(await askTimed(() => Promise.resolve('denied'), 1000), 'denied');
+});
