@@ -31,3 +31,17 @@ is calm and alive: she breathes slowly and blinks; on a call she leans in and li
 moves with her voice while she answers (the call's sound level), she winks at the consent question and thinks while a
 written answer is on its way (`mood()` in `logic.mjs`). Hebrew by default; English when the phone is not in Hebrew or
 the address ends `?lang=en`. Reduced motion turns the breathing and the pulse off.
+
+**Permissions and push (Oren, 3 Dec 2026, #mait: nothing starts before every permission the app needs is granted).**
+After sign-in and the consent line, before any talk, the page walks one calm screen per permission, Yenta saying why in
+one line: on an iPhone first "add me to the home screen" (Web Push works only from the home-screen app, iOS 16.4+), then
+the microphone, then notifications. A returning person meets it as soon as the talk is read; a first-time person at the
+consent line's "yes". It does not go on until each is granted, and a refused one shows how to allow it in the phone's or
+browser's settings plus "try again" (`nextPerm()` in `logic.mjs`). The page is an installable app (`manifest.webmanifest`,
+icons drawn from her face, `sw.js` which caches nothing and shows pushes). The push subscription goes to the Mac as a
+hidden plumbing line (`push-sub:{…}`, answered "🔔 ✓"); `proto/server.mjs` keeps it in `data/<uid>/push.json`, and
+"delete me" deletes it with the rest. Only the VAPID public key is in the page; the pair lives on the Mac in
+`~/.yenta-push/vapid.json`. Send: `node ~/god-work/mait/proto/push.mjs send --to <uid|oren|elad|directors|all> --text '…'`.
+A director gets it at once; anyone else (a guest) is client contact, so the push is held and a decision card with the
+exact text is raised, and it goes only after a director's YES (`push.mjs send --card <room>/<id>`, checked by
+`push-logic.mjs approved`).

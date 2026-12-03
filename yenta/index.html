@@ -7,6 +7,12 @@
 <meta name="theme-color" content="#FBF3E4">
 <title>Yenta · ינטה</title>
 <link rel="icon" href="logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ינטה">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +79,16 @@
   form#ask .b1 { height: 46px; padding: 0 16px; }
   form#ask .b1:disabled { opacity: .5; }
   #tovoice { width: 46px; height: 46px; border-radius: 50%; background: var(--red); border: 0; display: flex; align-items: center; justify-content: center; flex: 0 0 46px; }
+  /* the permissions step: one calm screen per permission, Yenta saying why (Oren, #mait, 3 Dec 2026) */
+  #perm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px 24px 24px; text-align: center; }
+  #perm .face svg { width: min(38vw, 150px); }
+  #perm .lab { letter-spacing: .3px; }
+  #perm h2 { margin: 0; font: 400 28px "Secular One", Heebo, sans-serif; }
+  #perm .say { margin: 6px 0; }
+  #perm ol { text-align: start; margin: 4px 0; padding-inline-start: 22px; font: 500 16px/1.7 Heebo, sans-serif; }
+  #perm .help { color: var(--red); font: 600 15px/1.5 Heebo, sans-serif; max-width: 340px; }
+  #perm .help.tip { color: var(--lab); font-weight: 500; }
+  #perm .dots3 { display: flex; gap: 6px; } #perm .dots3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); } #perm .dots3 i.on { background: var(--red); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -87,6 +103,17 @@
     <input id="em" type="email" placeholder="email" autocomplete="username"><input id="pw" type="password" placeholder="password" autocomplete="current-password">
     <button id="pwgo" class="b2" type="button" data-t="pwgo"></button>
   </details>
+</section>
+<section id="perm" hidden>
+  <div class="dots3" id="pdots"></div>
+  <div class="lab" id="pstep"></div>
+  <div class="face" id="pface"></div>
+  <h2 id="ptitle"></h2>
+  <div class="say" id="pwhy" dir="auto"></div>
+  <ol id="phow" hidden></ol>
+  <button id="pgo" class="b1" type="button"></button>
+  <div class="help" id="phelp" hidden></div>
+  <button id="pagain" class="b2" type="button" hidden></button>
 </section>
 <section id="app" hidden>
   <div id="stage">

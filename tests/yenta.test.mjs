@@ -122,3 +122,49 @@ test('one language per bubble: a line written twice shows only the person\'s lan
   assert.equal(oneLang('Just English.', 'he'), 'Just English.');
   assert.equal(oneLang('', 'he'), '');
 });
+
+// ---- the permissions step and push (Oren, #mait, 3 Dec 2026)
+import { device, nextPerm, gateNow, subLine, b64urlBytes, steps, plumbing, VAPID_PUBLIC, PERM } from '../yenta/logic.mjs';
+
+test('device: an iPhone, an iPad posing as a Mac, Android, a desktop', () => {
+  assert.equal(device({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)' }).ios, true);
+  assert.equal(device({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touch: 5 }).ios, true);
+  assert.equal(device({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', touch: 0 }).ios, false);
+  assert.equal(device({ ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 7)' }).android, true);
+});
+
+test('nextPerm: home screen first on an iPhone, then mic, then notifications granted AND subscribed', () => {
+  assert.equal(nextPerm({ ios: true, standalone: false, mic: 'granted', notif: 'granted', subscribed: true }), 'install');
+  assert.equal(nextPerm({ ios: true, standalone: true, mic: 'prompt' }), 'mic');
+  assert.equal(nextPerm({ mic: 'denied' }), 'mic');
+  assert.equal(nextPerm({ mic: 'granted', notif: 'default' }), 'notif');
+  assert.equal(nextPerm({ mic: 'granted', notif: 'granted', subscribed: false }), 'notif');
+  assert.equal(nextPerm({ mic: 'granted', notif: 'unsupported' }), 'notif');
+  assert.equal(nextPerm({ mic: 'granted', notif: 'granted', subscribed: true }), 'ok');
+  assert.equal(nextPerm({ ios: true, standalone: true, mic: 'granted', notif: 'granted', subscribed: true }), 'ok');
+  assert.deepEqual(steps({ ios: true }), ['install', 'mic', 'notif']);
+  assert.deepEqual(steps({}), ['mic', 'notif']);
+});
+
+test('gateNow: a returning person at once; a first visit waits for the consent yes', () => {
+  assert.equal(gateNow({ loaded: false, items: [{ me: true, text: 'hi' }] }), false);
+  assert.equal(gateNow({ loaded: true, items: [] }), false);
+  assert.equal(gateNow({ loaded: true, items: [{ me: false, text: 'מתחילים? (כן / לא)' }] }), false);
+  assert.equal(gateNow({ loaded: true, items: [{ me: true, text: 'hi' }, { me: false, text: 'שלום' }] }), true);
+});
+
+test('the subscription line and its answer are plumbing, never shown', () => {
+  const line = subLine({ endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'x', auth: 'y' }, expirationTime: null });
+  assert.equal(line, 'push-sub:{"endpoint":"https://web.push.apple.com/abc","keys":{"p256dh":"x","auth":"y"}}');
+  assert.equal(plumbing({ me: true, text: line }), true);
+  assert.equal(plumbing({ me: false, text: '🔔 ✓' }), true);
+  assert.equal(plumbing({ me: true, text: 'push something' }), false);
+  const rows = [{ id: '1', fromUid: 'u', text: line, createdAt: 1 }, { id: '2', askerUid: 'u', text: '🔔 ✓', createdAt: 2, questionId: '1' }];
+  assert.deepEqual(talk(rows, 'u').items, []);
+});
+
+test('the VAPID public key is a 65-byte P-256 point; every screen has its words in both languages', () => {
+  const k = b64urlBytes(VAPID_PUBLIC);
+  assert.equal(k.length, 65); assert.equal(k[0], 4);
+  for (const l of ['he', 'en']) for (const s of ['install', 'mic', 'notif']) { assert.ok(PERM[l][s].title); assert.ok(PERM[l][s].why); assert.ok(PERM[l][s].denied); }
+});

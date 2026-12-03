@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, b64urlBytes, PERM, steps, VAPID_PUBLIC } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -76,6 +76,7 @@ $('out').onclick = () => signOut(auth);
 onAuthStateChanged(auth, async (user) => {
   hangUp(false);
   stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
+  gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true;
   $('app').hidden = $('out').hidden = true; $('in').hidden = false; writing(false);
   if (!user) return;
   say(T.moment);
@@ -104,6 +105,8 @@ function draw() {
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
   // Yenta's face with the big mic (voice first); the written talk is one tap away ("write instead").
   if (!opened && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; send(INTERVIEW_START); }
+  // a returning person (consent already given) meets the permissions step as soon as the talk is read
+  if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
   for (const x of items) { const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b); }
   if (waiting) { const t = document.createElement('div'); t.className = 'lab'; t.textContent = T.typing; c.appendChild(t); }
   $('go').disabled = waiting;
@@ -122,14 +125,12 @@ function draw() {
   for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); }
 }
 
+const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
 async function send(text) {
   text = String(text || '').trim();
   if (!text || !me || $('go').disabled) return false;
   $('go').disabled = true;
-  try {
-    await addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
-    return true;
-  } catch { say('ההודעה לא נשלחה. Not sent, try again.'); $('go').disabled = false; return false; }
+  try { await post(text); return true; } catch { say('ההודעה לא נשלחה. Not sent, try again.'); $('go').disabled = false; return false; }
 }
 $('ask').onsubmit = async (e) => { e.preventDefault(); if (await send($('q').value)) $('q').value = ''; };
 
@@ -199,10 +200,89 @@ function hangUp(tell) {
 }
 $('mic').onclick = async () => {
   if (pc) { hangUp(true); return; }
+  if (!gate.passed) { runGate(() => $('mic').onclick()); return; }
   say('');
   if (await openMic()) await send(INTERVIEW_START);
 };
-const consent = async (yes) => { $('consent').hidden = true; if (yes) await openMic(); await send(yes ? 'כן' : 'לא'); };
+const consent = async (yes) => {
+  if (yes && !gate.passed) { runGate(() => consent(true)); return; } // after the consent line's yes, before any talk
+  $('consent').hidden = true; if (yes) await openMic(); await send(yes ? 'כן' : 'לא'); };
 $('cyes').onclick = () => consent(true);
 $('cno').onclick = () => consent(false);
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('ask').requestSubmit(); } });
+
+// ---- the permissions step (Oren, #mait, 3 Dec 2026): nothing starts before every permission the app needs is granted.
+// After sign-in and the consent line, before any talk: an iPhone first puts Yenta on the home screen (Web Push works only
+// there, iOS 16.4+), then the microphone, then notifications; each is one calm screen with Yenta saying why. The page
+// does not go on until each is granted, and shows what to do when one was refused. The push subscription goes to the
+// Mac as a plumbing message (`push-sub:{…}`, logic.mjs subLine), stored per uid; ~/god-work/mait/proto/push.mjs sends.
+const swReady = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js', { scope: './' }).then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+const DEV = device({ ua: navigator.userAgent, touch: navigator.maxTouchPoints || 0, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true });
+const PT = PERM[LANG];
+const KIND = DEV.ios ? 'ios' : (DEV.android ? 'android' : 'desktop');
+const gate = { passed: false, then: null, busy: false };
+const refused = new Set(); // a prompt the person said no to in this visit
+async function micState() {
+  let q = 'unknown'; try { q = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* Firefox: no query */ }
+  if (q === 'denied') return 'denied';
+  if (q === 'granted' || localStorage.getItem('yenta-mic-ok')) return 'granted'; // iOS asks again per visit; once allowed is enough here
+  return refused.has('mic') ? 'denied' : q;
+}
+const notifState = () => ('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator ? Notification.permission : 'unsupported');
+async function permState() {
+  const notif = notifState(); const r = notif === 'granted' ? await swReady : null;
+  const sub = r ? await r.pushManager.getSubscription() : null;
+  return { ...DEV, mic: await micState(), notif, subscribed: !!sub, sub };
+}
+async function runGate(then) {
+  if (gate.busy) return;
+  gate.busy = true; gate.then = then;
+  try {
+    const st = await permState();
+    const step = nextPerm(st);
+    if (step === 'ok') { gate.passed = true; showPerm(null); syncSub(st.sub); const t = gate.then; gate.then = null; if (t) t(); return; }
+    showPerm(step, st);
+  } finally { gate.busy = false; }
+}
+function showPerm(step, st = {}) {
+  if (!step) { $('perm').hidden = true; if (me) $('app').hidden = false; return; }
+  $('app').hidden = true; $('perm').hidden = false; say('');
+  const list = steps(DEV); const n = list.indexOf(step) + 1;
+  $('pdots').innerHTML = list.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  $('pstep').textContent = PT.step(n, list.length);
+  $('pface').innerHTML = yentaSvg({ install: 'smile', mic: 'listen', notif: 'wink' }[step]);
+  const w = PT[step];
+  $('ptitle').textContent = w.title; $('pwhy').textContent = w.why;
+  $('phow').hidden = step !== 'install'; $('phow').innerHTML = step === 'install' ? w.how.map((x) => `<li>${x}</li>`).join('') : '';
+  const blocked = step === 'notif' && st.notif === 'unsupported' ? w.unsupported : ((step === 'mic' && st.mic === 'denied') || (step === 'notif' && (st.notif === 'denied' || refused.has('notif'))) ? w.denied[KIND] : '');
+  $('pgo').hidden = step === 'install' || !!blocked; $('pgo').textContent = w.btn || ''; $('pgo').dataset.step = step;
+  $('phelp').hidden = !(blocked || step === 'install'); $('phelp').classList.toggle('tip', step === 'install' && !blocked); $('phelp').textContent = step === 'install' ? w.denied : blocked;
+  $('pagain').hidden = !blocked; $('pagain').textContent = PT.again;
+}
+$('pgo').onclick = async () => {
+  const step = $('pgo').dataset.step; $('pgo').disabled = true;
+  try {
+    if (step === 'mic') {
+      try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach((t) => t.stop()); localStorage.setItem('yenta-mic-ok', '1'); refused.delete('mic'); }
+      catch { refused.add('mic'); }
+    } else if (step === 'notif') {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') refused.add('notif');
+      else {
+        refused.delete('notif');
+        const r = await swReady;
+        if (r && !(await r.pushManager.getSubscription())) await Promise.race([r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(VAPID_PUBLIC) }), new Promise((_, no) => setTimeout(() => no(new Error('push timeout')), 20000))]);
+      }
+    }
+  } catch { say(PT.failed); }
+  $('pgo').disabled = false;
+  runGate(gate.then);
+};
+$('pagain').onclick = () => { refused.clear(); runGate(gate.then); };
+// syncSub — the device's subscription reaches the Mac once per person and device (and again if it changes)
+async function syncSub(sub) {
+  if (!sub || !me) return;
+  const k = `yenta-push:${me.user.uid}`;
+  if (localStorage.getItem(k) === sub.endpoint) return;
+  try { await post(subLine(sub.toJSON())); localStorage.setItem(k, sub.endpoint); } catch { /* next visit tries again */ }
+}
