@@ -57,7 +57,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -286,3 +286,13 @@ export function latestInvite(rows, uid) {
 export const untilLine = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('he-IL', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
 // shareText — the ready line a director copies and sends themself
 export const shareText = (inv) => `היי ${inv.name || ''}, הוזמנת לנסות את ינטה: ${APP_URL}\nנכנסים עם חשבון הגוגל ${inv.email} (עד ${untilLine(inv.until)}).\nHi ${inv.name || ''}, you're invited to try Yenta: ${APP_URL} — sign in with Google as ${inv.email}.`.replace(/ ,/g, ',');
+
+// ---- Feedback (Oren, #mait, 3 Dec 2026): "tell the people who build Yenta". The page sends `feedback:<text>` (plumbing,
+// hidden in the chat); the Mac answers with a visible thank-you and Cleo's Yenta watch (cleo2 tools/yenta-watch.mjs)
+// posts it, named by person, into the standing "בודקי ינטה" thread in room mait.
+export const FEEDBACK_MAX = 1500;
+// feedbackLine — the plumbing message, or null for an empty / too long note
+export function feedbackLine(text) {
+  const t = String(text || '').replace(/\r/g, '').trim();
+  return t && t.length <= FEEDBACK_MAX ? `feedback:${t}` : null;
+}
