@@ -36,6 +36,7 @@ export function talk(rows, uid) {
     if (plumbing(x)) { hidden.push(x); continue; }
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
+    if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
     out.push(x);
   }
   out.sort((a, b) => a.at - b.at);
@@ -56,7 +57,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|push-sub:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -226,3 +227,7 @@ export function pcm16b64ToF32(b64) {
   for (let i = 0; i < out.length; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 0x8000) x -= 0x10000; out[i] = x / 0x8000; }
   return out;
 }
+
+// ElevenLabs Agents: the server's answer carries a signed socket URL, `[el:wss://…]`; the page tells it `el-call:conv_…`.
+export const EL_MARK = /\s*\[el:(wss:\/\/api\.elevenlabs\.io\/[A-Za-z0-9\/?&=_.%:-]{10,900})\]/;
+export const elUrl = (text) => (EL_MARK.exec(String(text || '')) || [])[1] || '';

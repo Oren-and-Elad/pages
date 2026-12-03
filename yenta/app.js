@@ -124,7 +124,7 @@ function draw() {
   showFace();
   $('stage').scrollTop = $('app').classList.contains('writing') ? $('stage').scrollHeight : 0;
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }
-  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); }
+  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); }
 }
 
 const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
@@ -195,51 +195,78 @@ async function call(key) {
 // person's agent, `[ph:…|…]`. The page streams the mic as 24 kHz 16-bit PCM over Phonic's socket and plays her audio;
 // when the person starts talking her audio stops (a natural interruption). The call object stands in `pc`, so the mic
 // button, the face and hangUp work the same for both roads. The server reads the transcript from Phonic afterwards.
-async function phCall({ token, agent }) {
+// sockCall — one live call over a provider's socket (Phonic, ElevenLabs): the mic is streamed as 16-bit PCM at `rate`,
+// her audio is played as it arrives and stops when the person starts talking. `pc` holds the call, so the mic button,
+// the face and hangUp are the same as OpenAI's road. `hello(ws)` opens the session; `frame(b64)` wraps one mic frame;
+// `on(m, api)` reads one server message (api: play, stop, said, heard, ready, end).
+async function sockCall({ url, rate, hello, frame, on }) {
   if (pc) return;
   if (!(await openMic())) return;
   live.ended = false;
   let ctx = null; let ws = null; let proc = null; let src = null;
   const close = () => { try { ws?.close(1000); } catch { /* closed */ } try { proc?.disconnect(); src?.disconnect(); } catch { /* gone */ } try { ctx?.close(); } catch { /* closed */ } };
   const me2 = { close, connectionState: 'connected' };
+  const fail = () => { if (pc === me2) hangUp(false); else close(); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); };
   try {
-    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: rate });
     await ctx.resume();
     const out = ctx.createGain(); out.connect(ctx.destination);
     const dest = ctx.createMediaStreamDestination(); out.connect(dest);
     pc = me2; showCall(true); showFace(); listenTo(dest.stream);
     let playAt = 0; let ready = false; const srcs = new Set();
-    const stopPlay = () => { for (const x of srcs) { try { x.stop(); } catch { /* done */ } } srcs.clear(); playAt = 0; live.speaking = false; };
+    const api = {
+      play(b64) {
+        const f = pcm16b64ToF32(b64); if (!f.length) return;
+        const b = ctx.createBuffer(1, f.length, rate); b.copyToChannel(f, 0);
+        const x = ctx.createBufferSource(); x.buffer = b; x.connect(out);
+        const t = Math.max(ctx.currentTime + 0.05, playAt); x.start(t); playAt = t + b.duration;
+        srcs.add(x); x.onended = () => { srcs.delete(x); if (!srcs.size) { live.speaking = false; showFace(); } };
+        live.speaking = true;
+      },
+      stop() { for (const x of srcs) { try { x.stop(); } catch { /* done */ } } srcs.clear(); playAt = 0; live.speaking = false; $('face').classList.add('lean'); },
+      said(t, fresh) { if (fresh) live.said = ''; live.said += t; $('say').classList.remove('dots'); $('say').textContent = live.said; },
+      heard(t) { $('face').classList.remove('lean'); $('heard').textContent = String(t).trim(); },
+      ready() { ready = true; },
+      end() { setTimeout(() => { if (pc === me2) hangUp(true); }, Math.max(500, (playAt - ctx.currentTime) * 1000)); },
+      send: (o) => { try { ws.send(JSON.stringify(o)); } catch { /* closed */ } },
+      fail,
+    };
     src = ctx.createMediaStreamSource(mic); proc = ctx.createScriptProcessor(512, 1, 1);
     const mute = ctx.createGain(); mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-    ws = new WebSocket(`wss://api.phonic.ai/v1/sts/ws?session_token=${encodeURIComponent(token)}`);
-    proc.onaudioprocess = (e) => { if (ready && ws.readyState === 1) ws.send(JSON.stringify({ type: 'audio_chunk', audio: f32ToPcm16b64(e.inputBuffer.getChannelData(0)) })); };
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'config', agent, project: 'main' }));
-    ws.onmessage = (ev) => {
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.type === 'ready_to_start_conversation') ready = true;
-      else if (m.type === 'conversation_created' && m.conversation_id) send(`ph-call:${m.conversation_id}`);
-      else if (m.type === 'audio_chunk') {
-        if (m.audio) {
-          const f = pcm16b64ToF32(m.audio); const b = ctx.createBuffer(1, f.length, 24000); b.copyToChannel(f, 0);
-          const x = ctx.createBufferSource(); x.buffer = b; x.connect(out);
-          const t = Math.max(ctx.currentTime + 0.05, playAt); x.start(t); playAt = t + b.duration;
-          srcs.add(x); x.onended = () => { srcs.delete(x); if (!srcs.size) { live.speaking = false; showFace(); } };
-          live.speaking = true;
-        }
-        if (m.text) { live.said += m.text; $('say').classList.remove('dots'); $('say').textContent = live.said; }
-      } else if (m.type === 'assistant_started_speaking') { live.said = ''; }
-      else if (m.type === 'user_started_speaking') { stopPlay(); $('face').classList.add('lean'); }
-      else if (m.type === 'user_finished_speaking') $('face').classList.remove('lean');
-      else if (m.type === 'input_text' && m.text) $('heard').textContent = m.text.trim();
-      else if (m.type === 'assistant_ended_conversation') setTimeout(() => { if (pc === me2) hangUp(true); }, Math.max(500, (playAt - ctx.currentTime) * 1000));
-      else if (m.type === 'error') { hangUp(false); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
-      showFace();
-    };
+    ws = new WebSocket(url);
+    proc.onaudioprocess = (e) => { if (ready && ws.readyState === 1) ws.send(JSON.stringify(frame(f32ToPcm16b64(e.inputBuffer.getChannelData(0))))); };
+    ws.onopen = () => hello(api);
+    ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } on(m, api); showFace(); };
     ws.onclose = () => { if (pc === me2) hangUp(true); };
     setTimeout(() => { if (pc === me2) hangUp(true); }, 16 * 60e3); // the server counts 15 minutes; this is the hard stop
-  } catch { if (pc === me2) hangUp(false); else close(); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
+  } catch { fail(); }
 }
+// Phonic 1.1: a two-minute session token and the person's agent, 24 kHz both ways.
+const phCall = ({ token, agent }) => sockCall({ url: `wss://api.phonic.ai/v1/sts/ws?session_token=${encodeURIComponent(token)}`, rate: 24000,
+  hello: (api) => api.send({ type: 'config', agent, project: 'main' }),
+  frame: (audio) => ({ type: 'audio_chunk', audio }),
+  on: (m, api) => {
+    if (m.type === 'ready_to_start_conversation') api.ready();
+    else if (m.type === 'conversation_created' && m.conversation_id) send(`ph-call:${m.conversation_id}`);
+    else if (m.type === 'audio_chunk') { if (m.audio) api.play(m.audio); if (m.text) api.said(m.text); }
+    else if (m.type === 'assistant_started_speaking') api.said('', true);
+    else if (m.type === 'user_started_speaking') api.stop();
+    else if (m.type === 'input_text' && m.text) api.heard(m.text);
+    else if (m.type === 'assistant_ended_conversation') api.end();
+    else if (m.type === 'error') api.fail();
+  } });
+// ElevenLabs Agents (the "סבתא מרוקאית" voice): a signed URL from the server, 16 kHz both ways.
+const elCall = (url) => sockCall({ url, rate: 16000,
+  hello: (api) => { api.send({ type: 'conversation_initiation_client_data' }); api.ready(); },
+  frame: (audio) => ({ user_audio_chunk: audio }),
+  on: (m, api) => {
+    if (m.type === 'conversation_initiation_metadata') { const id = m.conversation_initiation_metadata_event?.conversation_id; if (id) send(`el-call:${id}`); }
+    else if (m.type === 'audio' && m.audio_event?.audio_base_64) api.play(m.audio_event.audio_base_64);
+    else if (m.type === 'agent_response' && m.agent_response_event?.agent_response) api.said(m.agent_response_event.agent_response, true);
+    else if (m.type === 'user_transcript' && m.user_transcription_event?.user_transcript) api.heard(m.user_transcription_event.user_transcript);
+    else if (m.type === 'interruption') api.stop();
+    else if (m.type === 'ping') api.send({ type: 'pong', event_id: m.ping_event?.event_id });
+  } });
 
 // ---- the founders' settings (Oren, #mait, 3 Dec 2026): provider and voice for the interview; "the person chooses"
 // exists and stays off for now. Shown only to the founders; the server checks the sender again before it changes anything.
@@ -255,7 +282,7 @@ function drawSettings() {
     const row = document.createElement('label'); row.className = 'setrow';
     const r = document.createElement('input'); r.type = 'radio'; r.name = 'prov'; r.value = p; r.checked = st.provider === p;
     const sel = document.createElement('select'); sel.dataset.p = p;
-    for (const v of st.voices[p]) { const o = document.createElement('option'); o.value = v; o.textContent = v; o.selected = st.voice[p] === v; sel.appendChild(o); }
+    for (const v of st.voices[p]) { const o = document.createElement('option'); o.value = v; o.textContent = st.labels?.[v] || v; o.selected = st.voice[p] === v; sel.appendChild(o); }
     row.append(r, document.createTextNode(` ${names[p] || p} `), sel); box.appendChild(row);
   }
   const uc = document.createElement('label'); uc.className = 'setrow muted';
