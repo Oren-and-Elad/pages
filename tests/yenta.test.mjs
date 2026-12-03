@@ -225,3 +225,11 @@ test('invite: only a good address makes the plumbing line; the answer is read ba
   const line = shareText(inv);
   assert.ok(line.includes(APP_URL) && line.includes('moran.shultz@gmail.com') && line.includes('Moran'));
 });
+
+import { feedbackLine, plumbing as isPlumbing } from '../yenta/logic.mjs';
+test('Feedback: a plumbing line hidden in the chat, never empty or over the cap', () => {
+  assert.equal(feedbackLine('  the mic button is hard to find  '), 'feedback:the mic button is hard to find');
+  assert.equal(feedbackLine('   '), null);
+  assert.equal(feedbackLine('x'.repeat(1501)), null);
+  assert.equal(isPlumbing({ me: true, text: 'feedback:hello' }), true);
+});

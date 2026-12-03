@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, untilLine, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -101,7 +101,7 @@ onAuthStateChanged(auth, async (user) => {
 
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
-  drawSettings(); drawInvite();
+  drawSettings(); drawInvite(); $('fb').hidden = false;
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
@@ -433,3 +433,12 @@ async function syncSub(sub) {
   if (localStorage.getItem(k) === sub.endpoint) return;
   try { await post(subLine(sub.toJSON())); localStorage.setItem(k, sub.endpoint); } catch { /* next visit tries again */ }
 }
+
+// ---- Feedback (Oren, #mait, 3 Dec 2026): anyone signed in can tell the people who build Yenta; it reaches room mait
+$('fb').onclick = async () => {
+  const t = prompt('מה לספר לאנשים שבונים את ינטה? · What should the people who build Yenta know?');
+  if (t == null) return;
+  const line = feedbackLine(t);
+  if (!line) { alert('ריק או ארוך מדי (עד 1500 תווים) · Empty or too long (1500 max)'); return; }
+  await send(line);
+};
