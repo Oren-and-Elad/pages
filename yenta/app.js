@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -330,6 +330,7 @@ const PT = PERM[LANG];
 const KIND = DEV.ios ? 'ios' : (DEV.android ? 'android' : 'desktop');
 const gate = { passed: false, then: null, busy: false };
 const refused = new Set(); // a prompt the person said no to in this visit
+let pushErr = ''; // why the push registration failed on this device, this visit
 async function micState() {
   let q = 'unknown'; try { q = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* Firefox: no query */ }
   if (q === 'denied') return 'denied';
@@ -340,7 +341,9 @@ const notifState = () => ('Notification' in window && 'PushManager' in window &&
 async function permState() {
   const notif = notifState(); const r = notif === 'granted' ? await swReady : null;
   const sub = r ? await r.pushManager.getSubscription() : null;
-  return { ...DEV, mic: await micState(), notif, subscribed: !!sub, sub };
+  // a granted permission whose push registration failed on this device does not lock the app (Oren stuck, 3 Dec):
+  // the reason is shown once, and the registration is tried again on the next visit
+  return { ...DEV, mic: await micState(), notif, subscribed: !!sub || (notif === 'granted' && !!pushErr), sub };
 }
 async function runGate(then) {
   if (gate.busy) return;
@@ -379,7 +382,17 @@ $('pgo').onclick = async () => {
       else {
         refused.delete('notif');
         const r = await swReady;
-        if (r && !(await r.pushManager.getSubscription())) await Promise.race([r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(VAPID_PUBLIC) }), new Promise((_, no) => setTimeout(() => no(new Error('push timeout')), 20000))]);
+        let why = null;
+        if (!r) why = { name: 'NoServiceWorker', message: 'service worker not ready' };
+        else if (!(await r.pushManager.getSubscription())) {
+          try { await Promise.race([r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(VAPID_PUBLIC) }), new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('push timeout'), { name: 'PushTimeout' })), 20000))]); }
+          catch (e) { why = e || { name: 'Error' }; }
+        }
+        if (why) {
+          pushErr = String(why.name || 'Error') + ': ' + String(why.message || why).slice(0, 120);
+          if (me) post(pushErrLine(why)).catch(() => { /* the screen already says it */ });
+        }
+        if (pushErr) say(LANG === 'he' ? `ההתראות אושרו, אבל הרישום שלהן במכשיר הזה נכשל (${pushErr}). אפשר להמשיך, ואנסה שוב בכניסה הבאה.` : `Notifications are allowed, but registering them on this device failed (${pushErr}). You can go on; I'll try again next visit.`);
       }
     }
   } catch { say(PT.failed); }

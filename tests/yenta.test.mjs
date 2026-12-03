@@ -124,7 +124,7 @@ test('one language per bubble: a line written twice shows only the person\'s lan
 });
 
 // ---- the permissions step and push (Oren, #mait, 3 Dec 2026)
-import { device, nextPerm, gateNow, subLine, b64urlBytes, steps, plumbing, VAPID_PUBLIC, PERM } from '../yenta/logic.mjs';
+import { device, nextPerm, gateNow, subLine, pushErrLine, b64urlBytes, steps, plumbing, VAPID_PUBLIC, PERM } from '../yenta/logic.mjs';
 
 test('device: an iPhone, an iPad posing as a Mac, Android, a desktop', () => {
   assert.equal(device({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)' }).ios, true);
@@ -167,4 +167,12 @@ test('the VAPID public key is a 65-byte P-256 point; every screen has its words 
   const k = b64urlBytes(VAPID_PUBLIC);
   assert.equal(k.length, 65); assert.equal(k[0], 4);
   for (const l of ['he', 'en']) for (const s of ['install', 'mic', 'notif']) { assert.ok(PERM[l][s].title); assert.ok(PERM[l][s].why); assert.ok(PERM[l][s].denied); }
+});
+
+test('a failed push registration sends only its error name to the Mac, as a hidden plumbing line (Oren stuck, 3 Dec)', () => {
+  assert.equal(pushErrLine({ name: 'NotAllowedError', message: 'secret words http://x' }), 'push-err:NotAllowedError');
+  assert.equal(pushErrLine({ name: 'Abort Error!<script>' }), 'push-err:AbortErrorscript');
+  assert.equal(pushErrLine(null), 'push-err:Error');
+  assert.equal(pushErrLine({ name: '!!!' }), 'push-err:Error');
+  assert.equal(plumbing({ me: true, text: 'push-err:NotAllowedError' }), true);
 });
