@@ -169,6 +169,8 @@ export const PERM = {
     notif: { title: 'התראות', why: 'כשאמצא לך מישהו, או כשיהיה סבב חדש, אשלח לך הודעה קטנה. בלי ספאם, מבטיחה.', btn: 'לאשר התראות',
       denied: { ios: 'ההתראות חסומות. הגדרות ← התראות ← ינטה ← לאפשר, ואז לחזור לכאן.', android: 'ההתראות חסומות. לחצו על המנעול ליד הכתובת ← הרשאות ← התראות ← לאפשר.', desktop: 'ההתראות חסומות. לחצו על המנעול ליד הכתובת ← התראות ← לאפשר, ורעננו.' },
       unsupported: 'הדפדפן הזה לא יודע לקבל התראות. פתחו את הקישור בכרום (אנדרואיד או מחשב) או בספארי (אייפון).' },
+    os: { android: ['הגדרות הטלפון ← אפליקציות ← Chrome ← התראות ← להדליק את "אתרים" (Sites)', 'בכרום: המנעול ליד הכתובת ← הרשאות ← התראות ← לאפשר', 'לסגור את ינטה ולפתוח אותה מחדש'] },
+    osLine: 'הטלפון חוסם את ההתראות של כרום, בלי לשאול. ככה פותחים:', still: 'עדיין חסום. עברו על השלבים למעלה, ואז לחצו שוב.',
     again: 'בדקתי, לנסות שוב', failed: 'משהו לא הצליח, נסו שוב.',
   },
   en: {
@@ -181,9 +183,28 @@ export const PERM = {
     notif: { title: 'Notifications', why: "When I find you someone, or there's a new round, I'll send you a little note. No spam, promise.", btn: 'Allow notifications',
       denied: { ios: 'Notifications are blocked. Settings → Notifications → Yenta → Allow, then come back.', android: 'Notifications are blocked. Tap the lock by the address → Permissions → Notifications → Allow.', desktop: 'Notifications are blocked. Click the lock by the address → Notifications → Allow, and reload.' },
       unsupported: "This browser can't receive notifications. Open the link in Chrome (Android or computer) or Safari (iPhone)." },
+    os: { android: ['Phone Settings → Apps → Chrome → Notifications → turn on "Sites"', 'In Chrome: the lock by the address → Permissions → Notifications → Allow', 'Close Yenta and open her again'] },
+    osLine: 'Your phone is blocking Chrome\'s notifications without asking. Here is how to open them:', still: 'Still blocked. Go through the steps above, then tap again.',
     again: "I've done it, try again", failed: 'Something went wrong, try again.',
   },
 };
+// permView — what the permissions screen shows for one step (Oren's Android, 3 Dec 2026): `go` the ask button, `help`
+// the red line, `how` the numbered steps, `again` the "I've done it" button. On Android a refused notification shows the
+// phone's own road too (Settings → Apps → Chrome → Notifications → "Sites"): when the OS blocks Chrome's site
+// notifications, Chrome answers 'denied' (or 'default') at once with no prompt, and only the phone's settings open it.
+export function permView({ step, kind = 'desktop', mic = 'unknown', notif = 'default', refused = [], lang = 'he' } = {}) {
+  const w = PERM[lang] || PERM.he; const t = w[step] || {};
+  const no = new Set(refused);
+  if (step === 'install') return { go: false, help: t.denied, tip: true, how: t.how, again: false };
+  if (step === 'notif' && notif === 'unsupported') return { go: false, help: t.unsupported, tip: false, how: [], again: true };
+  const blocked = step === 'mic' ? (mic === 'denied' || no.has('mic')) : (notif === 'denied' || no.has('notif'));
+  if (!blocked) return { go: true, help: '', tip: false, how: [], again: false };
+  if (step === 'notif' && kind === 'android') return { go: false, help: w.osLine, tip: false, how: w.os.android, again: true };
+  return { go: false, help: t.denied[kind] || t.denied.desktop, tip: false, how: [], again: true };
+}
+// askTimed — a permission prompt that never answers (a phone that blocks it silently) ends after `ms` as 'default',
+// so the button is never left locked.
+export const askTimed = (ask, ms = 10000) => Promise.race([Promise.resolve().then(ask), new Promise((ok) => setTimeout(() => ok('default'), ms))]);
 // steps — the screens this device walks through, for "step n of m" (on an iPhone the home-screen step counts as the first).
 export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'] : ['mic', 'notif']);
 
