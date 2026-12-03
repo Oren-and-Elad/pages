@@ -35,6 +35,7 @@ export function talk(rows, uid) {
     const x = { id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' };
     if (plumbing(x)) { hidden.push(x); continue; }
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
+    if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     out.push(x);
   }
   out.sort((a, b) => a.at - b.at);
@@ -55,7 +56,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|push-sub:)/.test(r.text)) || (!r.me && ['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()));
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|push-sub:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -191,3 +192,37 @@ export const TEXT = {
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
 };
+
+// ---- three voice providers and the founders' settings (Oren, #mait, 3 Dec 2026) ----
+// A Phonic call: the server's answer carries `[ph:<session token>|<agent>]`; the page opens Phonic's socket with it and
+// tells the server the conversation id (`ph-call:conv_…`). The settings menu is shown only to the founders; the server
+// checks again and answers `⚙️ ✓ [settings:{…}]` (both lines are plumbing, never shown in the talk).
+export const PH_MARK = /\s*\[ph:(ph_session_[A-Za-z0-9_-]{8,300})\|([a-z0-9-]{3,64})\]/;
+export const phKey = (text) => { const m = PH_MARK.exec(String(text || '')); return m ? { token: m[1], agent: m[2] } : null; };
+export const FOUNDERS = ['oren001@gmail.com', 'oren@cleopatra.global', 'elad.shultz@gmail.com', 'eranhor@gmail.com'];
+export const isFounder = (email) => { const e = String(email || '').toLowerCase(); return FOUNDERS.includes(e) || /@trial\.cleopatra\.global$/.test(e); };
+const SET_MARK = /\[settings:(\{[\s\S]*\})\]/;
+// latestSettings — the newest settings answer among this person's rows, parsed, or null.
+export function latestSettings(rows, uid) {
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || typeof r.text !== 'string') continue;
+    const m = SET_MARK.exec(r.text); if (!m) continue;
+    const at = ms(r.createdAt);
+    if (!best || at > best.at) { try { best = { at, s: JSON.parse(m[1]) }; } catch { /* skip */ } }
+  }
+  return best ? best.s : null;
+}
+// f32ToPcm16b64 — one mic frame (Float32 −1..1) as base64 little-endian 16-bit PCM, the format Phonic takes.
+export function f32ToPcm16b64(f32) {
+  const b = new Uint8Array(f32.length * 2);
+  for (let i = 0; i < f32.length; i++) { const v = Math.max(-1, Math.min(1, f32[i])); const n = v < 0 ? v * 0x8000 : v * 0x7fff; const x = n | 0; b[i * 2] = x & 255; b[i * 2 + 1] = (x >> 8) & 255; }
+  let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// pcm16b64ToF32 — Phonic's audio chunk back to Float32 for the speaker.
+export function pcm16b64ToF32(b64) {
+  const bin = atob(b64); const out = new Float32Array(bin.length >> 1);
+  for (let i = 0; i < out.length; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 0x8000) x -= 0x10000; out[i] = x / 0x8000; }
+  return out;
+}

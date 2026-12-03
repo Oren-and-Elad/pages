@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, b64urlBytes, PERM, steps, VAPID_PUBLIC } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, gateNow, subLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -90,6 +90,7 @@ onAuthStateChanged(auth, async (user) => {
   const a = access({ director: !!director, guest, room });
   if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = false; return; }
   me = { user, name: director || guest.name.trim(), guest: !director };
+  $('gear').hidden = !(director || isFounder(user.email));
   say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = false;
   const msgs = collection(db, 'elad-oren-rooms', ROOM, 'messages');
   const watch = (k, field) => stops.push(onSnapshot(query(msgs, where(field, '==', user.uid), limit(500)),
@@ -100,6 +101,7 @@ onAuthStateChanged(auth, async (user) => {
 
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
+  drawSettings();
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
@@ -122,7 +124,7 @@ function draw() {
   showFace();
   $('stage').scrollTop = $('app').classList.contains('writing') ? $('stage').scrollHeight : 0;
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }
-  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); }
+  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); }
 }
 
 const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
@@ -189,6 +191,85 @@ async function call(key) {
     if (id) await send(`rt-call:${id}`);
   } catch { hangUp(false); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
 }
+// ---- voice over Phonic 1.1 (Oren, #mait, 3 Dec 2026): the server's answer carries a two-minute session token and the
+// person's agent, `[ph:…|…]`. The page streams the mic as 24 kHz 16-bit PCM over Phonic's socket and plays her audio;
+// when the person starts talking her audio stops (a natural interruption). The call object stands in `pc`, so the mic
+// button, the face and hangUp work the same for both roads. The server reads the transcript from Phonic afterwards.
+async function phCall({ token, agent }) {
+  if (pc) return;
+  if (!(await openMic())) return;
+  live.ended = false;
+  let ctx = null; let ws = null; let proc = null; let src = null;
+  const close = () => { try { ws?.close(1000); } catch { /* closed */ } try { proc?.disconnect(); src?.disconnect(); } catch { /* gone */ } try { ctx?.close(); } catch { /* closed */ } };
+  const me2 = { close, connectionState: 'connected' };
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    await ctx.resume();
+    const out = ctx.createGain(); out.connect(ctx.destination);
+    const dest = ctx.createMediaStreamDestination(); out.connect(dest);
+    pc = me2; showCall(true); showFace(); listenTo(dest.stream);
+    let playAt = 0; let ready = false; const srcs = new Set();
+    const stopPlay = () => { for (const x of srcs) { try { x.stop(); } catch { /* done */ } } srcs.clear(); playAt = 0; live.speaking = false; };
+    src = ctx.createMediaStreamSource(mic); proc = ctx.createScriptProcessor(512, 1, 1);
+    const mute = ctx.createGain(); mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    ws = new WebSocket(`wss://api.phonic.ai/v1/sts/ws?session_token=${encodeURIComponent(token)}`);
+    proc.onaudioprocess = (e) => { if (ready && ws.readyState === 1) ws.send(JSON.stringify({ type: 'audio_chunk', audio: f32ToPcm16b64(e.inputBuffer.getChannelData(0)) })); };
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'config', agent, project: 'main' }));
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.type === 'ready_to_start_conversation') ready = true;
+      else if (m.type === 'conversation_created' && m.conversation_id) send(`ph-call:${m.conversation_id}`);
+      else if (m.type === 'audio_chunk') {
+        if (m.audio) {
+          const f = pcm16b64ToF32(m.audio); const b = ctx.createBuffer(1, f.length, 24000); b.copyToChannel(f, 0);
+          const x = ctx.createBufferSource(); x.buffer = b; x.connect(out);
+          const t = Math.max(ctx.currentTime + 0.05, playAt); x.start(t); playAt = t + b.duration;
+          srcs.add(x); x.onended = () => { srcs.delete(x); if (!srcs.size) { live.speaking = false; showFace(); } };
+          live.speaking = true;
+        }
+        if (m.text) { live.said += m.text; $('say').classList.remove('dots'); $('say').textContent = live.said; }
+      } else if (m.type === 'assistant_started_speaking') { live.said = ''; }
+      else if (m.type === 'user_started_speaking') { stopPlay(); $('face').classList.add('lean'); }
+      else if (m.type === 'user_finished_speaking') $('face').classList.remove('lean');
+      else if (m.type === 'input_text' && m.text) $('heard').textContent = m.text.trim();
+      else if (m.type === 'assistant_ended_conversation') setTimeout(() => { if (pc === me2) hangUp(true); }, Math.max(500, (playAt - ctx.currentTime) * 1000));
+      else if (m.type === 'error') { hangUp(false); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
+      showFace();
+    };
+    ws.onclose = () => { if (pc === me2) hangUp(true); };
+    setTimeout(() => { if (pc === me2) hangUp(true); }, 16 * 60e3); // the server counts 15 minutes; this is the hard stop
+  } catch { if (pc === me2) hangUp(false); else close(); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
+}
+
+// ---- the founders' settings (Oren, #mait, 3 Dec 2026): provider and voice for the interview; "the person chooses"
+// exists and stays off for now. Shown only to the founders; the server checks the sender again before it changes anything.
+let setOpen = false;
+function drawSettings() {
+  if (!setOpen || !me) return;
+  const st = latestSettings(rows.b, me.user.uid);
+  const box = $('setbody');
+  if (!st) { box.textContent = '• • •'; return; }
+  const names = { openai: 'OpenAI', phonic: 'Phonic', elevenlabs: 'ElevenLabs' };
+  box.innerHTML = '';
+  for (const p of st.providers) {
+    const row = document.createElement('label'); row.className = 'setrow';
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'prov'; r.value = p; r.checked = st.provider === p;
+    const sel = document.createElement('select'); sel.dataset.p = p;
+    for (const v of st.voices[p]) { const o = document.createElement('option'); o.value = v; o.textContent = v; o.selected = st.voice[p] === v; sel.appendChild(o); }
+    row.append(r, document.createTextNode(` ${names[p] || p} `), sel); box.appendChild(row);
+  }
+  const uc = document.createElement('label'); uc.className = 'setrow muted';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = st.userChoice; cb.disabled = true;
+  uc.append(cb, document.createTextNode(' המשתמש בוחר קול (בקרוב) · The user picks the voice (soon)')); box.appendChild(uc);
+}
+$('gear').onclick = async () => { setOpen = !$('settings').hidden ? false : true; $('settings').hidden = !setOpen; if (setOpen) { $('setbody').textContent = '• • •'; drawSettings(); await send('settings?'); } };
+$('setclose').onclick = () => { setOpen = false; $('settings').hidden = true; };
+$('setsave').onclick = async () => {
+  const prov = document.querySelector('input[name="prov"]:checked')?.value; if (!prov) return;
+  const voice = document.querySelector(`#setbody select[data-p="${prov}"]`)?.value;
+  if (await send(`settings:${JSON.stringify({ provider: prov, voice: { [prov]: voice } })}`)) $('setbody').textContent = '• • •';
+};
+
 function hangUp(tell) {
   if (!pc) return;
   const p = pc; pc = null;
