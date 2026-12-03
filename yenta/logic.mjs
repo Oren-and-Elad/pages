@@ -57,7 +57,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -149,6 +149,9 @@ export function nextPerm({ ios = false, standalone = false, mic = 'unknown', not
 export const gateNow = ({ loaded, items }) => !!loaded && Array.isArray(items) && items.length > 0 && !askingConsent(items);
 // subLine — the plumbing message that carries a push subscription to the server (stored per uid on the Mac).
 export const subLine = (sub) => `push-sub:${JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys })}`;
+// pushErrLine — the plumbing message that tells the Mac why this device's push registration failed (only the error's
+// name, e.g. `push-err:NotAllowedError`, never its words), so the next device failure shows its reason in server.log.
+export const pushErrLine = (e) => `push-err:${String(e?.name || e || 'Error').replace(/[^\w-]/g, '').slice(0, 40) || 'Error'}`;
 // b64urlBytes — the VAPID public key as the bytes pushManager.subscribe wants.
 export function b64urlBytes(s) {
   const b = String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (String(s).length % 4)) % 4);
