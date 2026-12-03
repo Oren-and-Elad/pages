@@ -45,3 +45,10 @@ hidden plumbing line (`push-sub:{…}`, answered "🔔 ✓"); `proto/server.mjs`
 A director gets it at once; anyone else (a guest) is client contact, so the push is held and a decision card with the
 exact text is raised, and it goes only after a director's YES (`push.mjs send --card <room>/<id>`, checked by
 `push-logic.mjs approved`).
+
+**The directors' Invite (Oren, 3 Dec 2026, #mait).** In the ⚙️ card a director (Oren, Elad; never a founder tester) types an
+address and an optional name. The page sends `invite:<email> [name]` (plumbing, never shown); the server checks that every recent line of
+the sender is from a director's address, runs `tools/guests.mjs add <email> --room yenta --until <14 days>` and answers
+`✉️ ✓ [invite:{ok,email,name,until}]`. The page shows who has access until when, and a ready line with the link to copy.
+Nothing is sent to the person by itself. Every invite is logged in `proto/data/invites.jsonl` and `proto/guests.txt`.
+Test: `tests/yenta.test.mjs` (page) and `proto/logic.test.mjs` (server).

@@ -205,3 +205,23 @@ test('askTimed: a prompt that never answers ends as default; one that answers at
   assert.equal(await askTimed(() => new Promise(() => {}), 20), 'default');
   assert.equal(await askTimed(() => Promise.resolve('denied'), 1000), 'denied');
 });
+
+import { inviteLine, latestInvite, isDirectorEmail, shareText, APP_URL } from '../yenta/logic.mjs';
+test('invite: only a good address makes the plumbing line; the answer is read back; neither shows in the talk', () => {
+  assert.equal(inviteLine(' Moran.Shultz@Gmail.com ', 'Moran'), 'invite:moran.shultz@gmail.com Moran');
+  assert.equal(inviteLine('moran.shultz@gmail.com'), 'invite:moran.shultz@gmail.com');
+  assert.equal(inviteLine('not an address'), null);
+  assert.equal(inviteLine('a@b.co', '<x>'), null);
+  assert.ok(isDirectorEmail('Elad.Shultz@gmail.com') && isDirectorEmail('oren001@gmail.com') && !isDirectorEmail('eranhor@gmail.com'), 'a founder tester is not a director');
+  assert.ok(plumbing({ me: true, text: 'invite:moran.shultz@gmail.com' }));
+  assert.ok(plumbing({ me: false, text: '✉️ ✓ [invite:{"ok":true}]' }));
+  const rows = [
+    { askerUid: 'u', createdAt: 1, text: '✉️ ✓ [invite:{"ok":false,"email":"x@y.z","why":"no"}]' },
+    { askerUid: 'u', createdAt: 2, text: '✉️ ✓ [invite:{"ok":true,"email":"moran.shultz@gmail.com","name":"Moran","until":"2026-12-17T07:00:00.000Z"}]' },
+    { askerUid: 'other', createdAt: 3, text: '✉️ ✓ [invite:{"ok":true,"email":"z@z.z"}]' },
+  ];
+  const inv = latestInvite(rows, 'u');
+  assert.equal(inv.email, 'moran.shultz@gmail.com');
+  const line = shareText(inv);
+  assert.ok(line.includes(APP_URL) && line.includes('moran.shultz@gmail.com') && line.includes('Moran'));
+});

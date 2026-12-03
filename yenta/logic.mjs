@@ -57,7 +57,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:])/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^⚙️ ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -255,3 +255,34 @@ export function pcm16b64ToF32(b64) {
 // ElevenLabs Agents: the server's answer carries a signed socket URL, `[el:wss://…]`; the page tells it `el-call:conv_…`.
 export const EL_MARK = /\s*\[el:(wss:\/\/api\.elevenlabs\.io\/[A-Za-z0-9\/?&=_.%:-]{10,900})\]/;
 export const elUrl = (text) => (EL_MARK.exec(String(text || '')) || [])[1] || '';
+
+// ---- the directors' Invite (Oren, #mait, 3 Dec 2026): a director types an address in the settings card; the page sends
+// `invite:<email> [name]` (plumbing); the Mac checks the sender is a director, runs Cleo's guest add (room yenta, 14 days)
+// and answers `✉️ ✓ [invite:{ok,email,name,until}]` or `✉️ ✓ [invite:{ok:false,email,why}]`. Nothing is sent to the
+// person by itself: the page shows a ready line with the link, for the director to copy and share.
+export const APP_URL = 'https://oren-and-elad.github.io/pages/yenta/';
+export const DIRECTORS = ['oren001@gmail.com', 'oren@cleopatra.global', 'elad.shultz@gmail.com'];
+export const isDirectorEmail = (email) => DIRECTORS.includes(String(email || '').trim().toLowerCase());
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+// inviteLine — the plumbing message for one invite, or null for a bad address / name
+export function inviteLine(email, name = '') {
+  const e = String(email || '').trim().toLowerCase(); const n = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!EMAIL.test(e) || n.length > 40 || /[<>]/.test(n)) return null;
+  return n ? `invite:${e} ${n}` : `invite:${e}`;
+}
+const INV_MARK = /\[invite:(\{[\s\S]*\})\]/;
+// latestInvite — the newest invite answer among this person's rows, parsed, or null
+export function latestInvite(rows, uid) {
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || typeof r.text !== 'string') continue;
+    const m = INV_MARK.exec(r.text); if (!m) continue;
+    const at = ms(r.createdAt);
+    if (!best || at > best.at) { try { best = { at, v: JSON.parse(m[1]) }; } catch { /* skip */ } }
+  }
+  return best ? { ...best.v, at: best.at } : null;
+}
+// untilLine — "17.12 18:00" in Sydney time
+export const untilLine = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('he-IL', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+// shareText — the ready line a director copies and sends themself
+export const shareText = (inv) => `היי ${inv.name || ''}, הוזמנת לנסות את ינטה: ${APP_URL}\nנכנסים עם חשבון הגוגל ${inv.email} (עד ${untilLine(inv.until)}).\nHi ${inv.name || ''}, you're invited to try Yenta: ${APP_URL} — sign in with Google as ${inv.email}.`.replace(/ ,/g, ',');
