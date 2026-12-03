@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, untilLine, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -101,7 +101,7 @@ onAuthStateChanged(auth, async (user) => {
 
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
-  drawSettings();
+  drawSettings(); drawInvite();
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
@@ -289,8 +289,27 @@ function drawSettings() {
   const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = st.userChoice; cb.disabled = true;
   uc.append(cb, document.createTextNode(' המשתמש בוחר קול (בקרוב) · The user picks the voice (soon)')); box.appendChild(uc);
 }
-$('gear').onclick = async () => { setOpen = !$('settings').hidden ? false : true; $('settings').hidden = !setOpen; if (setOpen) { $('setbody').textContent = '• • •'; drawSettings(); await send('settings?'); } };
+$('gear').onclick = async () => { setOpen = !$('settings').hidden ? false : true; $('settings').hidden = !setOpen; if (setOpen) { $('setbody').textContent = '• • •'; drawSettings(); drawInvite(); await send('settings?'); } };
 $('setclose').onclick = () => { setOpen = false; $('settings').hidden = true; };
+// ---- the directors' Invite (Oren, #mait, 3 Dec 2026): an address → the Mac adds the guest (room yenta, 14 days) and
+// answers who has access until when; the page shows a ready line to copy. Nothing is sent to the person by itself.
+let invAsked = 0;
+function drawInvite() {
+  $('invite').hidden = !(me && isDirectorEmail(me.user.email));
+  if (!invAsked || !me) return;
+  const inv = latestInvite(rows.b, me.user.uid);
+  if (!inv || inv.at < invAsked - 30000) return; // an answer from before this ask is not this one's
+  if (!inv.ok) { $('invout').textContent = `✗ ${inv.email || ''}: ${inv.why || ''}`; $('invshare').hidden = true; $('invcopy').hidden = true; return; }
+  $('invout').textContent = `✓ ${inv.name || ''} ${inv.email} — גישה עד ${untilLine(inv.until)} · access until then`;
+  $('invshare').value = shareText(inv); $('invshare').hidden = false; $('invcopy').hidden = false;
+}
+$('invgo').onclick = async () => {
+  const line = inviteLine($('invemail').value, $('invname').value);
+  if (!line) { $('invout').textContent = 'כתובת לא תקינה · Not a valid address'; return; }
+  invAsked = Date.now(); $('invout').textContent = '• • •'; $('invshare').hidden = true; $('invcopy').hidden = true;
+  if (!(await send(line))) $('invout').textContent = '✗';
+};
+$('invcopy').onclick = async () => { try { await navigator.clipboard.writeText($('invshare').value); $('invcopy').textContent = '✓'; setTimeout(() => { $('invcopy').textContent = 'העתקה · Copy'; }, 1500); } catch { $('invshare').select(); } };
 $('setsave').onclick = async () => {
   const prov = document.querySelector('input[name="prov"]:checked')?.value; if (!prov) return;
   const voice = document.querySelector(`#setbody select[data-p="${prov}"]`)?.value;
