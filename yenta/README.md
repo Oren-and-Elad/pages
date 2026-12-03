@@ -12,7 +12,7 @@ person sees only their own conversation. `logic.mjs` is the pure part (tests/yen
 Never speech-to-text plus a phone voice. After the consent line's "yes" (or "🎙️ ראיון קולי"), the page opens the
 microphone; the server's answer carries a two-minute one-use key (`[rt:ek_…]`, hidden on screen), the page opens the
 call over WebRTC and sends `rt-call:<call id>`; the server joins the call with the Mac's key to keep both sides'
-transcripts (Claude builds the card from them), count the cost against a monthly A$ cap and close at 15 minutes.
+transcripts (Claude builds the card from them), count the cost against a weekly A$20 cap (a Sydney week from Monday; Oren, 3 Dec 2026) and close at 15 minutes.
 "⏹ End call" hangs up and sends `rt-end`. Design and price: `~/god-work/mait/architecture.md` section B.
 A personal-site link in a message is read by the server (robots.txt, same site, at most 10 pages); LinkedIn, X and
 Instagram are never fetched. "מחקי אותי" / "delete me" deletes the person's data and their messages here.
