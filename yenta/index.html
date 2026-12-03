@@ -90,10 +90,21 @@
   #perm .help.tip { color: var(--lab); font-weight: 500; }
   #perm .dots3 { display: flex; gap: 6px; } #perm .dots3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); } #perm .dots3 i.on { background: var(--red); }
   [hidden] { display: none !important; }
+  #gear { background: none; border: 0; font-size: 22px; cursor: pointer; padding: 4px 8px; }
+  #settings { position: fixed; inset: 0; background: rgba(43,33,64,.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  #settings[hidden] { display: none; }
+  .setcard { background: #FBF3E4; border: 2px solid #2B2140; border-radius: 18px; padding: 16px; width: min(92vw, 380px); font: 500 15px/1.5 Heebo, sans-serif; box-shadow: 5px 5px 0 #E8B33A; }
+  .setrow { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
+  .setrow select { margin-inline-start: auto; font: inherit; padding: 4px; border-radius: 8px; }
+  .setcard .muted { color: #4A3A2C; font-size: 13px; }
+  .setbtns { display: flex; gap: 8px; margin-top: 12px; }
+  .setbtns button { flex: 1; height: 44px; border-radius: 12px; border: 2px solid #2B2140; font: 700 15px Heebo, sans-serif; cursor: pointer; background: #fff; }
+  #setsave { background: #B3262E; color: #fff; border-color: #B3262E; }
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div></div></div>
 <section id="in">
   <div class="face" id="face0"></div>
   <h2 data-t="hello"></h2>
