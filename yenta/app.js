@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactOpen, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -142,6 +142,8 @@ function draw() {
   $('go').disabled = waiting;
   live.waiting = waiting; live.consent = !waiting && askingConsent(items);
   $('consent').hidden = !live.consent;
+  const rid = live.consent ? '' : reactOpen(items, waiting); // under a match: yes / not for me / maybe (Oren, #mait, 5 Dec 2026)
+  $('react').hidden = !rid; $('react').dataset.id = rid;
   $('mic').hidden = $('miclbl').hidden = live.consent;
   if (!pc) {
     const line = lastYenta(items);
@@ -163,6 +165,10 @@ async function send(text) {
   else if (/^rt-end/.test(text)) { tel('call', 'end', { ms: callT0 ? Date.now() - callT0 : null }); callT0 = 0; }
   $('go').disabled = true;
   try { await post(text); return true; } catch { say('ההודעה לא נשלחה. Not sent, try again.'); $('go').disabled = false; return false; }
+}
+for (const r of ['yes', 'no', 'maybe']) {
+  const b = $(`r${r}`); b.textContent = T[`r${r[0].toUpperCase()}${r.slice(1)}`];
+  b.onclick = async () => { const line = reactLine($('react').dataset.id, r); if (!line) return; $('react').hidden = true; await send(line); };
 }
 $('ask').onsubmit = async (e) => { e.preventDefault(); if (await send($('q').value)) $('q').value = ''; };
 
