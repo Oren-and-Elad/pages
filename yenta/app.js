@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -97,6 +97,7 @@ onAuthStateChanged(auth, async (user) => {
     (s) => { rows[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded[k] = true; draw(); },
     () => say('לא הצלחתי לקרוא את השיחה. Could not read the chat.')));
   watch('a', 'fromUid'); watch('b', 'askerUid');
+  pushTel(true);
 });
 
 function draw() {
@@ -427,6 +428,25 @@ $('pagain').onclick = async () => {
   finally { $('pagain').disabled = false; }
 };
 // syncSub — the device's subscription reaches the Mac once per person and device (and again if it changes)
+// pushTel — the push telemetry (logic.mjs telLine): on each app open the permission state and whether this device is
+// subscribed, plus whatever the service worker queued (shown / opened by push id); an entry leaves the queue only after
+// its line was written. The service worker's message ('push-tel') sends the queue again while the app is open.
+let telBusy = false;
+async function pushTel(open) {
+  if (!me || telBusy) return;
+  telBusy = true;
+  try {
+    const c = 'caches' in window ? await caches.open(TEL_CACHE).catch(() => null) : null;
+    const keys = c ? (await c.keys()).filter((k) => telKey(k.url)).slice(0, 20) : [];
+    if (!open && !keys.length) return;
+    const ev = []; for (const k of keys) ev.push({ ...telKey(k.url), at: (await (await c.match(k))?.text()) || '' });
+    const notif = notifState(); const r = notif === 'granted' ? await swReady : null;
+    const sub = r ? !!(await r.pushManager.getSubscription().catch(() => null)) : false;
+    await post(telLine({ perm: notif, sub, open, ev }));
+    for (const k of keys) await c.delete(k);
+  } catch { /* the queue stays; the next open sends it */ } finally { telBusy = false; }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'push-tel') pushTel(false); });
 async function syncSub(sub) {
   if (!sub || !me) return;
   const k = `yenta-push:${me.user.uid}`;
