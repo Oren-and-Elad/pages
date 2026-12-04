@@ -282,3 +282,15 @@ test('push telemetry: the service worker\'s queue key and the page\'s reader agr
   assert.match(sw, /tel\(d\.id, 'shown'\)/);
   assert.match(sw, /tel\(e\.notification\.data\?\.id, 'opened'\)/);
 });
+
+import { telDoc, devOf } from '../yenta/logic.mjs';
+test('Telemetry: one document per step, exactly the rules\' keys, never typed words; a bad event is null', () => {
+  const base = { id: '0f8fad5b-d9cb-469f-a165-70867728950e', at: new Date(0), uid: 'U1', session: '0123456789abcdef' };
+  assert.deepEqual(telDoc({ ...base, event: 'perm', detail: 'mic=granted', ok: true, ms: 1200.4, dev: 'iphone-app' }), { ...base, event: 'perm', detail: 'mic=granted', ok: true, ms: 1200, dev: 'iphone-app' });
+  assert.equal(telDoc({ ...base, event: 'chat', detail: 'hi' }), null);
+  assert.equal(telDoc({ ...base, event: 'tap', detail: 'x'.repeat(300) }).detail.length, 120);
+  assert.equal(telDoc({ ...base, event: 'tap', ms: 9e9 }).ms, 86400000);
+  assert.equal(devOf({ ios: true, standalone: true }), 'iphone-app');
+  assert.equal(devOf({ android: true }), 'android-browser');
+  assert.equal(devOf({}), 'desktop-browser');
+});

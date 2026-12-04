@@ -355,3 +355,20 @@ export function aboutBlocks(text) {
   }
   return out;
 }
+
+// ---- Telemetry (Oren, #mait, 3 Dec 2026; store decided on a card, cleo2 #1754): every screen, tap, permission answer,
+// call and error, one document in `yenta-telemetry` per event, the signed-in tester's own. The keys, events and caps are
+// cleo2 kernel2/yenta-telemetry-logic.mjs (firestore.rules refuses anything else). Never a word typed or said.
+export const TEL_STORE = 'yenta-telemetry';
+export const TEL_EVENTS = ['screen', 'tap', 'perm', 'call', 'error', 'step'];
+// devOf — `<iphone|android|desktop>-<app|browser>` from device()
+export const devOf = (d = {}) => `${d.ios ? 'iphone' : d.android ? 'android' : 'desktop'}-${d.standalone ? 'app' : 'browser'}`;
+// telDoc — the one document an event becomes, or null when the rules would refuse it. `ms` = time since the last event.
+export function telDoc({ id, at, uid, session, event, detail = '', ms = null, ok = null, dev = null }) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(id)) || !uid || !/^[0-9a-f]{16,32}$/.test(String(session)) || !TEL_EVENTS.includes(event)) return null;
+  const d = { id, at, uid: String(uid).slice(0, 128), session, event, detail: String(detail ?? '').slice(0, 120) };
+  if (Number.isFinite(ms) && ms >= 0) d.ms = Math.min(Math.round(ms), 86400000);
+  if (typeof ok === 'boolean') d.ok = ok;
+  if (dev && /^(iphone|android|desktop|other)-(app|browser)$/.test(dev)) d.dev = dev;
+  return d;
+}
