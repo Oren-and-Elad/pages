@@ -337,3 +337,21 @@ test('sign-in in the installed app: Google redirect back to this page, state + n
   assert.equal(Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: 1, session: '0123456789abcdef', way: 'popup', dev: 'iphone-app', code: 'auth/network-request-failed' }).detail, 'popup iphone-app auth/network-request-failed');
   assert.equal(Y.signinFailDoc({ id: 'bad', session: '0123456789abcdef' }), null);
 });
+
+test('a call that does not open is recorded by step, status and OpenAI code, and says plainly when retrying cannot help', async () => {
+  const { callErrCode, callFailDetail, callFailSay, CALL_FAILED, CALL_CLOSED } = await import('../yenta/logic.mjs');
+  // the real body OpenAI answered on 4 Dec 2026 (message shortened)
+  const body = JSON.stringify({ error: { message: 'Your API key has reached its configured spend limit.', type: 'insufficient_quota', code: 'api_key_spend_limit_exceeded', param: '' } });
+  assert.equal(callErrCode(body), 'api_key_spend_limit_exceeded');
+  assert.equal(callErrCode('{"error":{"type":"invalid_request_error"}}'), 'invalid_request_error');
+  assert.equal(callErrCode('not json'), '');
+  assert.equal(callErrCode('{"error":{"code":"a b<c>"}}'), 'abc');
+  assert.equal(callFailDetail({ step: 'post', status: 429, code: 'api_key_spend_limit_exceeded' }), 'fail:post:429:api_key_spend_limit_exceeded');
+  assert.equal(callFailDetail({ step: 'answer', status: 201, code: 'InvalidAccessError' }), 'fail:answer:201:InvalidAccessError');
+  assert.equal(callFailDetail({ step: 'sock' }), 'fail:sock:0');
+  assert.ok(callFailDetail({ step: 'post', status: 400, code: 'x'.repeat(200) }).length <= 120);
+  assert.equal(callFailSay('api_key_spend_limit_exceeded'), CALL_CLOSED);
+  assert.equal(callFailSay('insufficient_quota'), CALL_CLOSED);
+  assert.equal(callFailSay('TypeError'), CALL_FAILED);
+  assert.equal(callFailSay(''), CALL_FAILED);
+});

@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -203,6 +203,7 @@ async function call(key) {
   if (pc) return;
   if (!(await openMic())) return;
   live.ended = false;
+  let step = 'pc', status = 0, code = '';
   try {
     pc = new RTCPeerConnection();
     showCall(true); showFace();
@@ -212,14 +213,19 @@ async function call(key) {
     const dc = pc.createDataChannel('oai-events');
     dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } onEvent(e); };
     dc.onclose = () => hangUp(true);
-    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-    const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/sdp' } });
-    if (!r.ok) throw new Error(String(r.status));
-    await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+    step = 'offer'; const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/sdp' } });
+    status = r.status;
+    if (!r.ok) { code = callErrCode(await r.text().catch(() => '')); throw new Error(String(r.status)); }
+    step = 'answer'; await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+    step = 'id';
     if ($('say').classList.contains('dots')) $('say').textContent = '• • •';
     const id = callIdOf(r.headers.get('location'));
     if (id) await send(`rt-call:${id}`);
-  } catch { hangUp(false); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); }
+  } catch (e) {
+    hangUp(false); if (!code && step !== 'post') code = String(e?.name || '').slice(0, 40);
+    tel('call', callFailDetail({ step, status, code }), { ok: false }); say(callFailSay(code));
+  }
 }
 // ---- voice over Phonic 1.1 (Oren, #mait, 3 Dec 2026): the server's answer carries a two-minute session token and the
 // person's agent, `[ph:…|…]`. The page streams the mic as 24 kHz 16-bit PCM over Phonic's socket and plays her audio;
@@ -236,7 +242,7 @@ async function sockCall({ url, rate, hello, frame, on }) {
   let ctx = null; let ws = null; let proc = null; let src = null;
   const close = () => { try { ws?.close(1000); } catch { /* closed */ } try { proc?.disconnect(); src?.disconnect(); } catch { /* gone */ } try { ctx?.close(); } catch { /* closed */ } };
   const me2 = { close, connectionState: 'connected' };
-  const fail = () => { if (pc === me2) hangUp(false); else close(); say('השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.'); };
+  const fail = () => { if (pc === me2) hangUp(false); else close(); tel('call', callFailDetail({ step: 'sock' }), { ok: false }); say(CALL_FAILED); };
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: rate });
     await ctx.resume();

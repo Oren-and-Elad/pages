@@ -65,6 +65,25 @@ export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || 
 export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
+// ---- a call that does not open (Oren, #mait, 4 Dec 2026: five taps on the mic, each "the call did not open", and
+// nothing said why). OpenAI answered 429 `api_key_spend_limit_exceeded`. Now the page records WHICH step failed and
+// OpenAI's HTTP status and error code (never the message body) as one telemetry `call` event, and tells the person
+// plainly when tapping again cannot help.
+// callErrCode — OpenAI's error code from an error answer's body (`error.code`, else `error.type`), safe for telemetry.
+export function callErrCode(body) {
+  let j = null; try { j = JSON.parse(String(body || '')); } catch { return ''; }
+  const c = j?.error?.code || j?.error?.type || '';
+  return String(c).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60);
+}
+// callFailDetail — the telemetry detail of one failed call: `fail:<step>:<status>:<code>` (≤120 chars, the rules' cap).
+export const callFailDetail = ({ step = '?', status = 0, code = '' } = {}) =>
+  `fail:${String(step).replace(/[^a-z-]/g, '').slice(0, 20) || '?'}:${Number(status) || 0}${code ? `:${code}` : ''}`.slice(0, 120);
+// NO_RETRY — codes where tapping the mic again will not help until someone changes the account.
+export const NO_RETRY = Object.freeze(['api_key_spend_limit_exceeded', 'insufficient_quota', 'billing_hard_limit_reached', 'invalid_api_key', 'account_deactivated']);
+export const CALL_FAILED = 'השיחה לא נפתחה. נסו שוב את המיקרופון. · The call did not open; tap the mic again.';
+export const CALL_CLOSED = 'השיחה הקולית לא זמינה כרגע. אפשר לכתוב לי כאן, ואנחנו כבר מטפלים בזה. · Voice is not available right now; write to me here, we are on it.';
+// callFailSay — what the person reads after a failed call.
+export const callFailSay = (code) => (NO_RETRY.includes(code) ? CALL_CLOSED : CALL_FAILED);
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
 // as known when it opens, so only a call key that arrives while it is open starts a call.
 export function unheard(items, known) {
