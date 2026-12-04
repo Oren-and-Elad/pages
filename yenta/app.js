@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -77,7 +77,7 @@ onAuthStateChanged(auth, async (user) => {
   hangUp(false);
   stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
   gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true;
-  $('app').hidden = $('out').hidden = true; $('in').hidden = false; writing(false);
+  $('app').hidden = $('out').hidden = $('aboutbtn').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
   if (!user) return;
   say(T.moment);
   let director = null;
@@ -91,7 +91,7 @@ onAuthStateChanged(auth, async (user) => {
   if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = false; return; }
   me = { user, name: director || guest.name.trim(), guest: !director };
   $('gear').hidden = !(director || isFounder(user.email));
-  say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = false;
+  say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = $('aboutbtn').hidden = false;
   const msgs = collection(db, 'elad-oren-rooms', ROOM, 'messages');
   const watch = (k, field) => stops.push(onSnapshot(query(msgs, where(field, '==', user.uid), limit(500)),
     (s) => { rows[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded[k] = true; draw(); },
@@ -101,7 +101,7 @@ onAuthStateChanged(auth, async (user) => {
 
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
-  drawSettings(); drawInvite(); $('fb').hidden = false;
+  drawSettings(); drawInvite(); drawAbout(); $('fb').hidden = false;
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
@@ -147,7 +147,7 @@ const audio = new Audio(); audio.autoplay = true; audio.playsInline = true;
 function showCall(on) {
   $('mic').classList.toggle('end', on); $('mic').classList.toggle('ring', !on && !live.consent);
   $('mic').setAttribute('aria-label', on ? T.end : 'mic');
-  $('kbd').hidden = on; $('callinfo').hidden = !on;
+  $('kbd').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me;
   if (on) {
     writing(false); $('miclbl').textContent = T.end; $('say').classList.add('dots'); $('say').textContent = T.connecting; $('heard').textContent = '';
     const t0 = Date.now(); clearInterval(clock);
@@ -375,8 +375,8 @@ async function runGate(then) {
   } finally { gate.busy = false; }
 }
 function showPerm(step, st = {}) {
-  if (!step) { $('perm').hidden = true; if (me) $('app').hidden = false; return; }
-  $('app').hidden = true; $('perm').hidden = false; say('');
+  if (!step) { $('perm').hidden = true; if (me && !ab.open) $('app').hidden = false; if (me && !pc) $('aboutbtn').hidden = false; return; }
+  openAbout(false); $('app').hidden = $('aboutbtn').hidden = true; $('perm').hidden = false; say('');
   const list = steps(DEV); const n = list.indexOf(step) + 1;
   $('pdots').innerHTML = list.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   $('pstep').textContent = PT.step(n, list.length);
@@ -442,3 +442,52 @@ $('fb').onclick = async () => {
   if (!line) { alert('ריק או ארוך מדי (עד 1500 תווים) · Empty or too long (1500 max)'); return; }
   await send(line);
 };
+
+// ---- "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): the header pill sends ABOUT_ME (plumbing, never a chat
+// line) and opens a calm screen that shows the Mac's answer as text to read (built from the person's card, no model
+// call, quotes never shown). Not a bubble and not read aloud; "back" (or the phone's back) returns to the talk.
+const ab = { open: false, qid: '', late: false, timer: null };
+$('aface').innerHTML = yentaSvg('proud');
+$('aboutback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
+function openAbout(on) {
+  ab.open = on; $('about').hidden = !on;
+  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; }
+  else { clearTimeout(ab.timer); ab.qid = ''; ab.late = false; $('aboutbody').dataset.k = ''; if (me && $('perm').hidden) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; } }
+}
+async function askAbout() {
+  if (!me || pc) return;
+  if (!ab.open) { openAbout(true); history.pushState({ yentaAbout: 1 }, ''); }
+  ab.qid = ''; ab.late = false; drawAbout();
+  try { ab.qid = (await post(ABOUT_ME)).id; } catch { ab.late = true; }
+  clearTimeout(ab.timer);
+  ab.timer = setTimeout(() => { if (ab.open && !aboutAnswer(rows.b, me?.user.uid, ab.qid)) { ab.late = true; drawAbout(); } }, 45000);
+  drawAbout();
+}
+function drawAbout() {
+  if (!ab.open || !me) return;
+  const body = $('aboutbody');
+  const text = ab.qid ? aboutAnswer(rows.b, me.user.uid, ab.qid) : null;
+  const k = text ? `t:${text}` : (ab.late ? 'late' : 'dots');
+  if (body.dataset.k === k) return; // a snapshot that changes nothing here never resets the reader's scroll
+  body.dataset.k = k; body.textContent = '';
+  if (text) {
+    clearTimeout(ab.timer);
+    for (const b of aboutBlocks(text)) {
+      if (b.items || b.h) {
+        const sec = document.createElement('section');
+        if (b.h) { const h = document.createElement('h3'); h.textContent = b.h; sec.appendChild(h); }
+        if (b.items) { const ul = document.createElement('ul'); for (const t of b.items) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); } sec.appendChild(ul); }
+        if (b.p) { const p = document.createElement('p'); p.textContent = b.p; sec.appendChild(p); }
+        body.appendChild(sec);
+      } else { const p = document.createElement('p'); p.className = 'note'; p.textContent = b.p; body.appendChild(p); }
+    }
+    body.scrollTop = 0;
+  } else if (ab.late) {
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = T.aboutLate; body.appendChild(p);
+    const again = document.createElement('button'); again.type = 'button'; again.className = 'b2'; again.textContent = T.again; again.onclick = askAbout;
+    const w = document.createElement('div'); w.style.textAlign = 'center'; w.appendChild(again); body.appendChild(w);
+  } else { const d = document.createElement('div'); d.className = 'dots'; d.textContent = '• • •'; body.appendChild(d); }
+}
+$('aboutbtn').onclick = askAbout;
+$('aboutback').onclick = () => { if (history.state?.yentaAbout) history.back(); else openAbout(false); };
+addEventListener('popstate', () => { if (ab.open) openAbout(false); });
