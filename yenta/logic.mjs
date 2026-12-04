@@ -16,6 +16,10 @@ export function access({ director = false, guest = null, room = null, nowMs = Da
   return 'ask';
 }
 
+// joinWanted — the open sign-up link (?join=1); JOIN_WAIT_MS — how long the page waits for the Mac to let the person in.
+export const joinWanted = (search) => /(^\?|&)join=1(&|$)/.test(String(search || ''));
+export const JOIN_WAIT_MS = 90000;
+
 // message — the one doc a message becomes (firestore.rules: a guest's carries `guest: true`); createdAt is added by the page.
 export function message({ name, uid, email, text, guest = false }) {
   return { type: 'text', from: name, text: String(text).slice(0, TEXT_MAX), images: [], relayed: false, fromUid: uid, fromEmail: email, ...(guest ? { guest: true } : {}) };
