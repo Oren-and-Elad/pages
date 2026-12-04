@@ -2,8 +2,8 @@
 // the same sign-in as the GSA chat; who may ask is Cleo's (directors; guests in elad-oren-guests, tools/guests.mjs).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
-import { initializeFirestore, doc, getDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -92,6 +92,7 @@ onAuthStateChanged(auth, async (user) => {
   me = { user, name: director || guest.name.trim(), guest: !director };
   $('gear').hidden = !(director || isFounder(user.email));
   say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = $('aboutbtn').hidden = false;
+  tel('screen', 'app');
   const msgs = collection(db, 'elad-oren-rooms', ROOM, 'messages');
   const watch = (k, field) => stops.push(onSnapshot(query(msgs, where(field, '==', user.uid), limit(500)),
     (s) => { rows[k] = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded[k] = true; draw(); },
@@ -132,6 +133,8 @@ const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'
 async function send(text) {
   text = String(text || '').trim();
   if (!text || !me || $('go').disabled) return false;
+  if (/^(rt|ph|el)-call:/.test(text)) { callT0 = Date.now(); tel('call', 'start'); }
+  else if (/^rt-end/.test(text)) { tel('call', 'end', { ms: callT0 ? Date.now() - callT0 : null }); callT0 = 0; }
   $('go').disabled = true;
   try { await post(text); return true; } catch { say('ההודעה לא נשלחה. Not sent, try again.'); $('go').disabled = false; return false; }
 }
@@ -378,6 +381,7 @@ async function runGate(then) {
 function showPerm(step, st = {}) {
   if (!step) { $('perm').hidden = true; if (me && !ab.open) $('app').hidden = false; if (me && !pc) $('aboutbtn').hidden = false; return; }
   openAbout(false); $('app').hidden = $('aboutbtn').hidden = true; $('perm').hidden = false; say('');
+  tel('screen', `perm-${step}`);
   const list = steps(DEV); const n = list.indexOf(step) + 1;
   $('pdots').innerHTML = list.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   $('pstep').textContent = PT.step(n, list.length);
@@ -394,10 +398,11 @@ $('pgo').onclick = async () => {
   const step = $('pgo').dataset.step; $('pgo').disabled = true;
   try {
     if (step === 'mic') {
-      try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach((t) => t.stop()); localStorage.setItem('yenta-mic-ok', '1'); refused.delete('mic'); }
-      catch { refused.add('mic'); }
+      try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach((t) => t.stop()); localStorage.setItem('yenta-mic-ok', '1'); refused.delete('mic'); tel('perm', 'mic=granted', { ok: true }); }
+      catch (e) { refused.add('mic'); tel('perm', `mic=${e?.name || 'denied'}`, { ok: false }); }
     } else if (step === 'notif') {
       const p = await askTimed(() => Notification.requestPermission());
+      tel('perm', `notif=${p}`, { ok: p === 'granted' });
       if (p !== 'granted') refused.add('notif');
       else {
         refused.delete('notif');
@@ -470,6 +475,7 @@ const ab = { open: false, qid: '', late: false, timer: null };
 $('aface').innerHTML = yentaSvg('proud');
 $('aboutback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
 function openAbout(on) {
+  if (on && !ab.open) tel('screen', 'about');
   ab.open = on; $('about').hidden = !on;
   if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; }
   else { clearTimeout(ab.timer); ab.qid = ''; ab.late = false; $('aboutbody').dataset.k = ''; if (me && $('perm').hidden) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; } }
@@ -511,3 +517,19 @@ function drawAbout() {
 $('aboutbtn').onclick = askAbout;
 $('aboutback').onclick = () => { if (history.state?.yentaAbout) history.back(); else openAbout(false); };
 addEventListener('popstate', () => { if (ab.open) openAbout(false); });
+
+// ---- Telemetry (Oren, #mait, 3 Dec 2026): every screen, tap, permission answer, call and error, per signed-in tester,
+// into its own write-only store (cleo2 #1754, rules: own uid only). Fire and forget: a refused or failed write never
+// touches the app. Never a word typed or said: the control's id, the screen, the result, times.
+let callT0 = 0, telLast = 0;
+const telSession = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+function tel(event, detail = '', { ms = null, ok = null } = {}) {
+  if (!me) return;
+  const now = Date.now();
+  const d = telDoc({ id: crypto.randomUUID(), at: new Date(now), uid: me.user.uid, session: telSession, event, detail, ms: ms ?? (telLast ? now - telLast : null), ok, dev: devOf(DEV) });
+  telLast = now;
+  if (d) setDoc(doc(db, TEL_STORE, d.id), d).catch(() => {});
+}
+document.addEventListener('click', (e) => { const b = e.target?.closest?.('button'); if (b) tel('tap', b.id || b.dataset.t || 'button'); }, true);
+addEventListener('error', (e) => tel('error', e?.error?.name || 'Error', { ok: false }));
+addEventListener('unhandledrejection', (e) => tel('error', e?.reason?.name || 'Rejection', { ok: false }));
