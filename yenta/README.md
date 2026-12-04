@@ -80,3 +80,8 @@ option 5 (https://firebase.google.com/docs/auth/web/redirect-best-practices). It
 cleo2's `guest-telemetry` (link `yenta`, event `signin-fail`, detail `<popup|redirect> <device> <error code>`, no
 account, no email): read it with `node kernel2/tools/guest-telemetry.mjs --link yenta --json`. `logic.mjs`
 `signinWay`/`googleAuthUrl`/`readReturn`/`signinFailDoc`, tests in tests/yenta.test.mjs.
+
+**A call that does not open (Oren, 4 Dec 2026, #mait).** When OpenAI refuses the call, the page writes one telemetry
+`call` event, `ok:false`, detail `fail:<step>:<HTTP status>:<OpenAI error code>` (step = pc, offer, post, answer, id;
+`sock` for the Phonic/ElevenLabs road), never the error's text. A code retrying cannot fix (`logic.mjs NO_RETRY`, e.g.
+`api_key_spend_limit_exceeded`) tells the person voice is unavailable and to write instead of "tap the mic again".
