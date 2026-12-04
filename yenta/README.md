@@ -67,3 +67,16 @@ never a chat line) and opens a calm reading screen: the Mac answers from the per
 (`proto/logic.mjs aboutMeText`: facts and how sure she is, the serious/fun/unsure mix, her doubts, how they talk, her guesses
 about what they need; quotes and the style card's example line are never shown). The answer is kept out of the talk, never
 read aloud, drawn as calm blocks (`aboutAnswer`, `aboutBlocks` in `logic.mjs`); "חזרה" or the phone's back returns to the talk.
+
+**Sign-in inside the installed app (Oren, #mait, 4 Dec 2026: Google sign-in did not work for him in the home-screen app).**
+Firebase's popup loses its window in an installed app (Android and iPhone), and its redirect loses its state when the
+phone walls storage per site (its helper lives on cleo2-1812b.firebaseapp.com). So in the installed app the page signs
+in with Google itself: it goes to Google's sign-in page, Google sends it back here with a one-time ID token in the
+address's #fragment, the page checks the state and nonce it saved and hands the token to Firebase
+(`signInWithCredential`). A browser tab keeps the popup; a blocked popup falls back to the redirect. Firebase's own
+option 5 (https://firebase.google.com/docs/auth/web/redirect-best-practices). It depends on the OAuth web client
+(Google Cloud, cleo2-1812b) listing origin `https://oren-and-elad.github.io` and redirect
+`https://oren-and-elad.github.io/pages/yenta/`, added 4 Dec 2026. Every failed sign-in is ONE anonymous record in
+cleo2's `guest-telemetry` (link `yenta`, event `signin-fail`, detail `<popup|redirect> <device> <error code>`, no
+account, no email): read it with `node kernel2/tools/guest-telemetry.mjs --link yenta --json`. `logic.mjs`
+`signinWay`/`googleAuthUrl`/`readReturn`/`signinFailDoc`, tests in tests/yenta.test.mjs.

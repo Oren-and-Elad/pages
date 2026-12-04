@@ -376,3 +376,59 @@ export function telDoc({ id, at, uid, session, event, detail = '', ms = null, ok
   if (dev && /^(iphone|android|desktop|other)-(app|browser)$/.test(dev)) d.dev = dev;
   return d;
 }
+
+// ---- Google sign-in inside the installed app (Oren, #mait, 4 Dec 2026: sign-in did not work for him in the home-screen
+// app). Firebase's popup loses its window there (Android and iPhone), and its redirect loses its state when the phone
+// walls storage per site (the helper runs on cleo2-1812b.firebaseapp.com, a different site from this page). So in the
+// installed app the page signs in with Google ITSELF and hands Firebase the result: it goes to Google's sign-in page and
+// Google sends it back to this same page with a one-time ID token in the address's #fragment (never sent to a server),
+// which signInWithCredential turns into the Firebase session. Everything stays on this page's own site, so nothing is
+// walled. Firebase documents this as option 5 of https://firebase.google.com/docs/auth/web/redirect-best-practices.
+// The OAuth web client (Google Cloud, cleo2-1812b) lists the redirect GOOGLE_REDIRECT and origin
+// https://oren-and-elad.github.io (added 4 Dec 2026). A browser tab keeps the popup (it works there); a popup that is
+// blocked or unsupported falls back to this redirect.
+export const GOOGLE_CLIENT_ID = '333138022489-i3nq1or0ismcoa5tmr6s6odel2h325re.apps.googleusercontent.com';
+export const GOOGLE_REDIRECT = 'https://oren-and-elad.github.io/pages/yenta/';
+export const SIGNIN_KEY = 'yenta-signin'; // localStorage: { state, nonce, search, t } while Google's page is open
+export const SIGNIN_MAX_MS = 15 * 60 * 1000; // a return older than this is ignored
+// signinWay — 'redirect' in the installed app (or after a popup that cannot open), else 'popup'.
+export const signinWay = (dev = {}, popupCode = '') =>
+  dev.standalone || ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(popupCode) ? 'redirect' : 'popup';
+// googleAuthUrl — Google's sign-in page, asked for an ID token back in the fragment, bound to this visit's state and nonce.
+export function googleAuthUrl({ state, nonce, clientId = GOOGLE_CLIENT_ID, redirectUri = GOOGLE_REDIRECT }) {
+  const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'id_token', scope: 'openid email profile', state, nonce, prompt: 'select_account' });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+const jwtPayload = (t) => {
+  try {
+    const p = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bin = typeof atob === 'function' ? atob(p) : Buffer.from(p, 'base64').toString('binary');
+    return JSON.parse(decodeURIComponent(Array.from(bin, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')));
+  } catch { return null; }
+};
+// readReturn — what Google's return left in the address: null (not a sign-in return), { error } (a code, logged), or
+// { idToken, search } (the page's own ?query to put back). The state must be the one this page saved, the nonce inside
+// the token the one it sent, and the visit recent.
+export function readReturn(hash, saved, nowMs = Date.now()) {
+  const h = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  if (!h.has('state') || (!h.has('id_token') && !h.has('error'))) return null;
+  if (!saved || saved.state !== h.get('state')) return { error: 'yenta/state-mismatch' };
+  if (!(nowMs - (saved.t || 0) <= SIGNIN_MAX_MS)) return { error: 'yenta/return-too-late' };
+  if (h.has('error')) return { error: `google/${String(h.get('error')).slice(0, 60)}` };
+  const idToken = h.get('id_token');
+  const p = jwtPayload(idToken);
+  if (!p || p.nonce !== saved.nonce) return { error: 'yenta/nonce-mismatch' };
+  if (p.aud !== GOOGLE_CLIENT_ID) return { error: 'yenta/wrong-audience' };
+  return { idToken, search: typeof saved.search === 'string' ? saved.search : '' };
+}
+// signinFailDoc — one failed sign-in, logged BEFORE anyone is signed in, so it has no account and no email: the store is
+// cleo2's guest-telemetry (firestore.rules telemetryShapeOk allow an unauthenticated create of exactly these keys;
+// event `signin-fail` is never turned into a room message). detail: `<popup|redirect> <device> <error code>`.
+export function signinFailDoc({ id, at, session, way, dev, code }) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(id)) || !/^[0-9a-f]{16,32}$/.test(String(session))) return null;
+  const w = way === 'redirect' ? 'redirect' : 'popup';
+  const d = /^(iphone|android|desktop|other)-(app|browser)$/.test(String(dev)) ? dev : 'other';
+  const c = /^[a-z]{2,12}\/[a-z0-9_-]{1,60}$/.test(String(code)) ? code : 'other'; // a code only, never a message
+  return { id, at, link: 'yenta', event: 'signin-fail', session, detail: `${w} ${d} ${c}`, email: null };
+}
+export const GUEST_TEL_STORE = 'guest-telemetry';
