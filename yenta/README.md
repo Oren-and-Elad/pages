@@ -52,3 +52,9 @@ the sender is from a director's address, runs `tools/guests.mjs add <email> --ro
 `✉️ ✓ [invite:{ok,email,name,until}]`. The page shows who has access until when, and a ready line with the link to copy.
 Nothing is sent to the person by itself. Every invite is logged in `proto/data/invites.jsonl` and `proto/guests.txt`.
 Test: `tests/yenta.test.mjs` (page) and `proto/logic.test.mjs` (server).
+
+**What Yenta knows about me (Oren, 4 Dec 2026, #mait).** The header pill "מה ינטה יודעת עליי" sends `__about_me__` (plumbing,
+never a chat line) and opens a calm reading screen: the Mac answers from the person's card with no model call
+(`proto/logic.mjs aboutMeText`: facts and how sure she is, the serious/fun/unsure mix, her doubts, how they talk, her guesses
+about what they need; quotes and the style card's example line are never shown). The answer is kept out of the talk, never
+read aloud, drawn as calm blocks (`aboutAnswer`, `aboutBlocks` in `logic.mjs`); "חזרה" or the phone's back returns to the talk.

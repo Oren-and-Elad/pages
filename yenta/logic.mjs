@@ -27,13 +27,14 @@ export function message({ name, uid, email, text, guest = false }) {
 export function talk(rows, uid) {
   const seen = new Set();
   const out = []; const hidden = []; // hidden: the call's plumbing lines, counted only for `waiting`
+  const about = aboutAsks(rows, uid); // the "what Yenta knows about me" asks: their answers live on their own screen
   for (const r of rows || []) {
     if (!r || seen.has(r.id) || r.kind || r.feedback || r.board || typeof r.text !== 'string') continue;
     const me = r.fromUid === uid;
     if (!me && r.askerUid !== uid) continue;
     seen.add(r.id);
     const x = { id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' };
-    if (plumbing(x)) { hidden.push(x); continue; }
+    if (plumbing(x) || (!me && about.has(x.q))) { hidden.push(x); continue; }
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
@@ -57,7 +58,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -212,9 +213,11 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
+    about: 'מה ינטה יודעת עליי', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
+    about: 'What Yenta knows', back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
 };
 
@@ -295,4 +298,38 @@ export const FEEDBACK_MAX = 1500;
 export function feedbackLine(text) {
   const t = String(text || '').replace(/\r/g, '').trim();
   return t && t.length <= FEEDBACK_MAX ? `feedback:${t}` : null;
+}
+
+// ---- "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): one button, and everything she keeps about the person, as
+// text to read on its own calm screen (not a chat bubble, not read aloud). The page sends ABOUT_ME (plumbing, never shown);
+// the Mac answers from the person's card with no model call (~/god-work/mait/proto/logic.mjs aboutMeText), and that
+// answer is kept out of the talk too.
+export const ABOUT_ME = '__about_me__';
+// aboutAsks — the ids of this person's ABOUT_ME lines
+export const aboutAsks = (rows, uid) => new Set((rows || []).filter((r) => r && r.fromUid === uid && r.text === ABOUT_ME).map((r) => r.id));
+// aboutAnswer — the answer to the ask `qid`, or (no qid) to the latest about-me ask; null while none came
+export function aboutAnswer(rows, uid, qid = '') {
+  const asks = qid ? new Set([qid]) : aboutAsks(rows, uid);
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || typeof r.text !== 'string' || !asks.has(r.questionId)) continue;
+    const at = ms(r.createdAt);
+    if (!best || at >= best.at) best = { at, text: r.text };
+  }
+  return best ? best.text : null;
+}
+// aboutBlocks — the answer's text as blocks to draw: a heading (a line that ends with ':'), its bullet items ('• '), and
+// plain lines; the first line is the screen's title, so it is dropped when it is the server's fixed title
+export function aboutBlocks(text) {
+  const lines = String(text || '').split('\n').map((l) => l.trim());
+  if (/^כל מה שאני יודעת עליך/.test(lines[0] || '')) lines.shift();
+  const out = []; let cur = null;
+  for (const l of lines) {
+    if (!l) { cur = null; continue; }
+    if (/^[•·*-]\s+/.test(l)) { if (!cur) { cur = { h: '', items: [] }; out.push(cur); } cur.items.push(l.replace(/^[•·*-]\s+/, '')); continue; }
+    if (/:$/.test(l)) { cur = { h: l.slice(0, -1), items: [] }; out.push(cur); continue; }
+    cur = null; const m = /^([^:•]{2,40}):\s+(.+)$/.exec(l);
+    out.push(m ? { h: m[1], p: m[2] } : { p: l });
+  }
+  return out;
 }

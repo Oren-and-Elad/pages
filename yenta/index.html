@@ -25,7 +25,7 @@
   header { display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 18px 2px; }
   header .wm { font: 400 24px "Secular One", Heebo, sans-serif; color: var(--red); letter-spacing: .5px; display: flex; align-items: center; gap: 5px; flex: 1; }
   header .wm svg { margin-bottom: 6px; }
-  header button { background: none; border: 0; color: var(--lab); font-size: 13px; }
+  header button { background: none; border: 0; color: var(--lab); font-size: 13px; white-space: nowrap; padding: 2px 4px; }
   /* Yenta: one focal point, slow breathing, a blink now and then (calm: Oren, 8 Nov) */
   .face { display: flex; justify-content: center; }
   .face svg { width: min(46vw, 190px); height: auto; overflow: visible; animation: breathe 5s ease-in-out infinite; }
@@ -89,6 +89,22 @@
   #perm .help { color: var(--red); font: 600 15px/1.5 Heebo, sans-serif; max-width: 340px; }
   #perm .help.tip { color: var(--lab); font-weight: 500; }
   #perm .dots3 { display: flex; gap: 6px; } #perm .dots3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); } #perm .dots3 i.on { background: var(--red); }
+  /* "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): a small pill in the header, and a calm reading screen */
+  #aboutbtn { background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 10px; font: 700 13px Heebo, sans-serif; color: var(--ink); box-shadow: 2px 2px 0 var(--mus); white-space: nowrap; }
+  #about { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #about .top { display: flex; align-items: center; gap: 10px; padding: 8px 16px 4px; }
+  #aboutback { height: 40px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 700 15px Heebo, sans-serif; padding: 0 14px; }
+  #about .face svg { width: 64px; animation: none; }
+  #about h2 { margin: 0; font: 400 22px/1.25 "Secular One", Heebo, sans-serif; color: var(--red); flex: 1; }
+  #aboutbody { flex: 1; overflow-y: auto; padding: 6px 20px calc(24px + env(safe-area-inset-bottom)); font: 500 16.5px/1.7 Heebo, sans-serif; unicode-bidi: plaintext; -webkit-overflow-scrolling: touch; }
+  #aboutbody section { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px; margin: 12px 0; }
+  #aboutbody h3 { margin: 0 0 4px; font: 800 15px Heebo, sans-serif; color: var(--lab); }
+  #aboutbody ul { margin: 0; padding-inline-start: 18px; }
+  #aboutbody li { margin: 4px 0; }
+  #aboutbody li::marker { color: var(--mus); }
+  #aboutbody p { margin: 0; }
+  #aboutbody .note { color: var(--lab); font-size: 14.5px; text-align: center; margin: 16px 6px; }
+  #aboutbody .dots { text-align: center; letter-spacing: 3px; font-weight: 800; margin-top: 30px; }
   [hidden] { display: none !important; }
   #gear { background: none; border: 0; font-size: 22px; cursor: pointer; padding: 4px 8px; }
   #settings { position: fixed; inset: 0; background: rgba(43,33,64,.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
@@ -106,7 +122,7 @@
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
 <div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div><div id="invite" hidden><b>הזמנה · Invite</b><div class="muted">רק לדירקטורים · Directors only</div><input id="invemail" type="email" placeholder="email@gmail.com" autocomplete="off"><input id="invname" type="text" placeholder="שם · Name" maxlength="40"><div class="setbtns"><button id="invgo" type="button">הזמנה · Invite</button></div><div id="invout" class="muted"></div><textarea id="invshare" readonly hidden rows="4"></textarea><div class="setbtns"><button id="invcopy" type="button" hidden>העתקה · Copy</button></div></div></div></div>
 <section id="in">
   <div class="face" id="face0"></div>
@@ -145,6 +161,10 @@
     <div class="lab" id="lock"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><rect x="1.5" y="6" width="10" height="7" rx="2" fill="none" stroke="#4A3A2C" stroke-width="1.6"/><path d="M4 6 V4 Q4 1.5 6.5 1.5 Q9 1.5 9 4 V6" fill="none" stroke="#4A3A2C" stroke-width="1.6"/></svg> <span data-t="lock"></span></div>
   </div>
   <form id="ask" hidden><button id="tovoice" type="button" aria-label="voice"><svg width="18" height="24" viewBox="0 0 26 34" aria-hidden="true"><rect x="7" y="1" width="12" height="20" rx="6" fill="#fff"/><path d="M2 15 Q2 27 13 27 Q24 27 24 15" stroke="#fff" stroke-width="3" fill="none"/><line x1="13" y1="27" x2="13" y2="33" stroke="#fff" stroke-width="3"/></svg></button><textarea id="q" rows="1" maxlength="2000" dir="auto"></textarea><button id="go" class="b1" data-t="send"></button></form>
+</section>
+<section id="about" hidden aria-labelledby="abouth">
+  <div class="top"><div class="face" id="aface"></div><h2 id="abouth" data-t="aboutTitle"></h2><button id="aboutback" type="button"></button></div>
+  <div id="aboutbody" dir="auto" aria-live="polite"></div>
 </section>
 <div id="msg" role="status"></div>
 <script type="module" src="app.js"></script>

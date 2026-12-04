@@ -233,3 +233,27 @@ test('Feedback: a plumbing line hidden in the chat, never empty or over the cap'
   assert.equal(feedbackLine('x'.repeat(1501)), null);
   assert.equal(isPlumbing({ me: true, text: 'feedback:hello' }), true);
 });
+
+// ---- "What Yenta knows about me" (Oren, #mait, 4 Dec 2026)
+test('about me: the ask and its answer stay out of the talk, the answer is found by its ask, and reads as blocks', async () => {
+  const { talk: tk, ABOUT_ME, aboutAnswer, aboutBlocks } = await import('../yenta/logic.mjs');
+  const rows = [
+    { id: 'q1', fromUid: 'u', text: 'hi', createdAt: 1 },
+    { id: 'a1', askerUid: 'u', questionId: 'q1', text: 'hello', createdAt: 2 },
+    { id: 'q2', fromUid: 'u', text: ABOUT_ME, createdAt: 3 },
+    { id: 'a2', askerUid: 'u', questionId: 'q2', text: 'כל מה שאני יודעת עליך · Everything I know about you\n\nמה שסיפרת לי:\n• שמו דני (בטוחה)\n\nמה אתה מחפש עכשיו: 55% רציני\n\nמשהו לא נכון? תגיד לי.', createdAt: 4 },
+    { id: 'q3', fromUid: 'u', text: ABOUT_ME, createdAt: 5 },
+  ];
+  const t = tk(rows, 'u');
+  assert.deepEqual(t.items.map((x) => x.text), ['hi', 'hello']);
+  assert.equal(t.waiting, true, 'an unanswered about-me ask still counts as waiting');
+  assert.equal(tk(rows.slice(0, 4), 'u').waiting, false);
+  assert.match(aboutAnswer(rows, 'u', 'q2'), /שמו דני/);
+  assert.equal(aboutAnswer(rows, 'u', 'q3'), null, 'a new ask waits for its own answer, never an old one');
+  assert.equal(aboutAnswer(rows, 'other', 'q2'), null, 'only the asker sees it');
+  assert.deepEqual(aboutBlocks(aboutAnswer(rows, 'u', 'q2')), [
+    { h: 'מה שסיפרת לי', items: ['שמו דני (בטוחה)'] },
+    { h: 'מה אתה מחפש עכשיו', p: '55% רציני' },
+    { p: 'משהו לא נכון? תגיד לי.' },
+  ]);
+});
