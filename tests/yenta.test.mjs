@@ -257,3 +257,28 @@ test('about me: the ask and its answer stay out of the talk, the answer is found
     { p: 'משהו לא נכון? תגיד לי.' },
   ]);
 });
+
+// ---- push telemetry (Oren, #mait, 4 Dec 2026; Ask: mait/rf5MtgG83CPcNfUlQHPP)
+import { telLine, telKey, telPath, TEL_MAX } from '../yenta/logic.mjs';
+import fs from 'node:fs';
+test('push telemetry: the line carries permission, subscribed and queued events only, and is hidden plumbing', () => {
+  const ev = [{ id: 'abcd2345.0', e: 'shown', at: '2026-12-04T03:00:00Z', text: 'secret' }, { id: 'bad', e: 'shown', at: '2026-12-04T03:00:00Z' }, { id: 'abcd2345.0', e: 'clicked', at: '2026-12-04T03:00:00Z' }];
+  const line = telLine({ perm: 'granted', sub: true, ev });
+  assert.equal(line, 'push-tel:{"perm":"granted","sub":true,"open":true,"ev":[{"id":"abcd2345.0","e":"shown","at":"2026-12-04T03:00:00Z"}]}');
+  assert.equal(telLine({ perm: 'weird' }).includes('"perm":"unsupported"'), true);
+  assert.equal(plumbing({ me: true, text: line }), true);
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: `abcd2345.${i}`, e: 'opened', at: '2026-12-04T03:00:00Z' }));
+  assert.equal(JSON.parse(telLine({ perm: 'denied', ev: many }).slice(9)).ev.length, TEL_MAX);
+});
+test('push telemetry: the service worker\'s queue key and the page\'s reader agree', () => {
+  assert.equal(telPath('abcd2345.3', 'opened'), '__push-tel/abcd2345.3/opened');
+  assert.equal(telPath('x', 'opened'), '');
+  assert.deepEqual(telKey(`https://oren-and-elad.github.io/pages/yenta/${telPath('abcd2345.3', 'opened')}`), { id: 'abcd2345.3', e: 'opened' });
+  assert.equal(telKey('https://x/pages/yenta/__push-tel/abcd2345.3/other'), null);
+  const sw = fs.readFileSync(new URL('../yenta/sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /caches\.open\(TEL\)/);
+  assert.match(sw, /const TEL = 'yenta-push-tel'/);
+  assert.match(sw, /__push-tel\/\$\{id\}\/\$\{ev\}/);
+  assert.match(sw, /tel\(d\.id, 'shown'\)/);
+  assert.match(sw, /tel\(e\.notification\.data\?\.id, 'opened'\)/);
+});

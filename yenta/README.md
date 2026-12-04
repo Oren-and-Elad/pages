@@ -46,6 +46,15 @@ A director gets it at once; anyone else (a guest) is client contact, so the push
 exact text is raised, and it goes only after a director's YES (`push.mjs send --card <room>/<id>`, checked by
 `push-logic.mjs approved`).
 
+**Push telemetry (Oren, 4 Dec 2026, #mait: did each push reach the phone, was it shown, was it opened, who allowed it).**
+Each send has an id and each device gets `<send>.<n>` inside the payload. `push.mjs` writes the push service's answer per
+device (accepted / gone / failed) to `proto/data/push-sends.jsonl`. `sw.js` queues `shown` (push event) and `opened`
+(notificationclick) by that id in Cache Storage `yenta-push-tel`; the page sends the queue on each app open, together with
+the notification permission (granted / denied / default) and whether the device is subscribed, as one hidden plumbing line
+`push-tel:{…}` (`telLine()` in `logic.mjs`) through the same road as every message, so no rules change. The Mac keeps it in
+`data/<uid>/push-tel.json`. A `shown` reaches the Mac only at the person's next app open (or at once while the app is open).
+No text and no personal content: ids, states and times. Read it: `node ~/god-work/mait/proto/push.mjs stats [--json]`.
+
 **The directors' Invite (Oren, 3 Dec 2026, #mait).** In the ⚙️ card a director (Oren, Elad; never a founder tester) types an
 address and an optional name. The page sends `invite:<email> [name]` (plumbing, never shown); the server checks that every recent line of
 the sender is from a director's address, runs `tools/guests.mjs add <email> --room yenta --until <14 days>` and answers

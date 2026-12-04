@@ -58,7 +58,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // callIdOf — the call id from the Location header OpenAI answers the WebRTC offer with, or ''.
 export const callIdOf = (location) => (/\/(rtc_[A-Za-z0-9_-]{6,120})$/.exec(String(location || '')) || [])[1] || '';
 // unheard — Yenta's answers not yet in `known` (a Set of ids), oldest first; the page marks everything already on screen
@@ -153,6 +153,28 @@ export const subLine = (sub) => `push-sub:${JSON.stringify({ endpoint: sub.endpo
 // pushErrLine — the plumbing message that tells the Mac why this device's push registration failed (only the error's
 // name, e.g. `push-err:NotAllowedError`, never its words), so the next device failure shows its reason in server.log.
 export const pushErrLine = (e) => `push-err:${String(e?.name || e || 'Error').replace(/[^\w-]/g, '').slice(0, 40) || 'Error'}`;
+// ---- push telemetry (Oren, #mait, 4 Dec 2026; Ask: mait/rf5MtgG83CPcNfUlQHPP): who allowed notifications, and whether
+// each push was shown and opened. The service worker queues `shown` (its push event) and `opened` (notificationclick) by
+// the push's id in a small Cache Storage queue (TEL_CACHE, one entry per event, its body the time); the page sends the
+// queue to the Mac on each app open, with the permission state and whether this device is subscribed, as one hidden
+// plumbing line `push-tel:{…}` through the same road as every message (no rules change). Ids, states, times only.
+export const TEL_CACHE = 'yenta-push-tel';
+export const TEL_MAX = 20; // events per line; the rest stay queued for the next one
+const PUSH_ID = /^[a-z0-9]{8}\.\d{1,2}$/;
+// telPath — the queue key of one event (the service worker writes it), or '' for a bad id / event.
+export const telPath = (id, e) => (PUSH_ID.test(String(id)) && ['shown', 'opened'].includes(e) ? `__push-tel/${id}/${e}` : '');
+// telKey — the event a queue key's URL names, or null.
+export function telKey(url) {
+  const m = /\/__push-tel\/([a-z0-9]{8}\.\d{1,2})\/(shown|opened)$/.exec(String(url || ''));
+  return m ? { id: m[1], e: m[2] } : null;
+}
+// telLine — the plumbing line: permission (granted / denied / default / unsupported), subscribed, whether this is an app
+// open (false when only the service worker's queue is being sent), and at most TEL_MAX queued events.
+export function telLine({ perm, sub, open = true, ev = [] }) {
+  const p = ['granted', 'denied', 'default'].includes(perm) ? perm : 'unsupported';
+  const e = ev.filter((x) => x && telPath(x.id, x.e) && !Number.isNaN(Date.parse(x.at))).slice(0, TEL_MAX).map((x) => ({ id: x.id, e: x.e, at: x.at }));
+  return `push-tel:${JSON.stringify({ perm: p, sub: !!sub, open: !!open, ev: e })}`;
+}
 // b64urlBytes — the VAPID public key as the bytes pushManager.subscribe wants.
 export function b64urlBytes(s) {
   const b = String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (String(s).length % 4)) % 4);
