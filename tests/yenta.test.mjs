@@ -355,3 +355,26 @@ test('a call that does not open is recorded by step, status and OpenAI code, and
   assert.equal(callFailSay('TypeError'), CALL_FAILED);
   assert.equal(callFailSay(''), CALL_FAILED);
 });
+
+test('reaction to a match: the mark is stripped, three buttons only while the match is her last line, the tap is plumbing', () => {
+  const at = (s) => ({ seconds: s });
+  const rows = [
+    { id: 'q1', fromUid: 'u1', text: 'תמצאי לי', createdAt: at(1) },
+    { id: 'a1', askerUid: 'u1', questionId: 'q1', text: 'דנה, 34, חיפה. 62%\n[match:sim07]', createdAt: at(2) },
+  ];
+  let t = talk(rows, 'u1');
+  assert.equal(t.items[1].text, 'דנה, 34, חיפה. 62%');
+  assert.equal(t.items[1].match, 'sim07');
+  assert.equal(Y.reactOpen(t.items, t.waiting), 'sim07');
+  assert.equal(Y.reactOpen(t.items, true), '');
+  assert.equal(Y.reactLine('sim07', 'no'), 'react:sim07:no');
+  assert.equal(Y.reactLine('sim07', 'love'), null);
+  assert.equal(Y.reactLine('bad id', 'no'), null);
+  const after = [...rows, { id: 'q2', fromUid: 'u1', text: 'react:sim07:no', createdAt: at(3) }];
+  t = talk(after, 'u1');
+  assert.equal(t.items.length, 2, 'the tap line is never shown');
+  assert.equal(t.waiting, true);
+  t = talk([...after, { id: 'a2', askerUid: 'u1', questionId: 'q2', text: 'מה לא התאים לך?', createdAt: at(4) }], 'u1');
+  assert.equal(Y.reactOpen(t.items, t.waiting), '', 'the question replaced the buttons');
+  assert.ok(Y.TEXT.he.rYes && Y.TEXT.en.rNo && Y.TEXT.he.rMaybe);
+});
