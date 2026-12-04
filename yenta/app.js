@@ -1,9 +1,9 @@
 // yenta/app.js — sign-in, send, Yenta's face and the live conversation (the pure rules are logic.mjs, her drawing face.mjs). Firebase project cleo2-1812b,
 // the same sign-in as the GSA chat; who may ask is Cleo's (directors; guests in elad-oren-guests, tools/guests.mjs).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -69,7 +69,16 @@ const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hi
 $('kbd').onclick = () => writing(true);
 $('tovoice').onclick = () => writing(false);
 
-$('google').onclick = () => { say(''); signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => say(e?.code === 'auth/popup-blocked' ? 'הדפדפן חסם את החלון. Allow pop-ups and try again.' : 'הכניסה לא הצליחה. Sign-in failed.')); };
+// Google: the popup in a browser tab; in the installed app the page's own redirect (logic.mjs signinWay, googleAuthUrl).
+$('google').onclick = () => {
+  say('');
+  if (signinWay(DEV) === 'redirect') return googleRedirect();
+  signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => {
+    signinFail('popup', e?.code);
+    if (signinWay(DEV, e?.code) === 'redirect') return googleRedirect();
+    if (e?.code !== 'auth/popup-closed-by-user' && e?.code !== 'auth/cancelled-popup-request') say('הכניסה לא הצליחה. Sign-in failed.');
+  });
+};
 $('pwgo').onclick = () => { say(''); signInWithEmailAndPassword(auth, $('em').value.trim(), $('pw').value).catch(() => say('אימייל או סיסמה לא נכונים. Wrong email or password.')); };
 $('out').onclick = () => signOut(auth);
 
@@ -550,3 +559,31 @@ function tel(event, detail = '', { ms = null, ok = null } = {}) {
 document.addEventListener('click', (e) => { const b = e.target?.closest?.('button'); if (b) tel('tap', b.id || b.dataset.t || 'button'); }, true);
 addEventListener('error', (e) => tel('error', e?.error?.name || 'Error', { ok: false }));
 addEventListener('unhandledrejection', (e) => tel('error', e?.reason?.name || 'Rejection', { ok: false }));
+
+// ---- Google sign-in inside the installed app (Oren, #mait, 4 Dec 2026; the rules and why: logic.mjs signinWay). The page
+// goes to Google itself and comes back here with an ID token in the #fragment; Firebase takes it with signInWithCredential.
+// Every failure, before anyone is signed in, is ONE anonymous guest-telemetry record (logic.mjs signinFailDoc: the way,
+// the device, the error code; no account, no email), so the next failure is visible on the Mac.
+function signinFail(way, code) {
+  const d = signinFailDoc({ id: crypto.randomUUID(), at: new Date(), session: telSession, way, dev: devOf(DEV), code });
+  if (d) setDoc(doc(db, GUEST_TEL_STORE, d.id), d).catch(() => {});
+}
+function googleRedirect() {
+  const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const saved = { state: rnd(), nonce: rnd(), search: location.search, t: Date.now() };
+  try { localStorage.setItem(SIGNIN_KEY, JSON.stringify(saved)); } catch { signinFail('redirect', 'yenta/no-storage'); say('הכניסה לא הצליחה. Sign-in failed.'); return; }
+  say(T.moment);
+  location.assign(googleAuthUrl(saved));
+}
+(() => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SIGNIN_KEY) || 'null'); } catch { saved = null; }
+  const r = readReturn(location.hash, saved);
+  if (!r) return;
+  try { localStorage.removeItem(SIGNIN_KEY); } catch { /* gone */ }
+  // the token leaves the address at once; the page's own ?query (?join=1, ?lang=en) comes back
+  history.replaceState(null, '', location.pathname + (r.search || ''));
+  if (r.error) { signinFail('redirect', r.error); if (r.error !== 'google/access_denied') say('הכניסה לא הצליחה. Sign-in failed.'); return; }
+  say(T.moment);
+  signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken)).catch((e) => { signinFail('redirect', e?.code); say('הכניסה לא הצליחה. Sign-in failed.'); });
+})();

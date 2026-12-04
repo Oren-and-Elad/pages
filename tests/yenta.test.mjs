@@ -305,3 +305,35 @@ test('open sign-up: only the ?join=1 link asks to join, and the join step is a v
   const d = Y.telDoc({ id: '12345678-1234-1234-1234-123456789abc', at: new Date(), uid: 'U1', session: '0123456789abcdef', event: 'step', detail: 'join' });
   assert.deepEqual(Object.keys(d).sort(), ['at', 'detail', 'event', 'id', 'session', 'uid']);
 });
+
+test('sign-in in the installed app: Google redirect back to this page, state + nonce checked, failure logged anonymously', () => {
+  assert.equal(Y.signinWay({ standalone: true }), 'redirect');
+  assert.equal(Y.signinWay({ standalone: false }), 'popup');
+  assert.equal(Y.signinWay({ standalone: false }, 'auth/popup-blocked'), 'redirect');
+  assert.equal(Y.signinWay({ standalone: false }, 'auth/popup-closed-by-user'), 'popup');
+  const u = new URL(Y.googleAuthUrl({ state: 'S1', nonce: 'N1' }));
+  assert.equal(u.origin + u.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://oren-and-elad.github.io/pages/yenta/');
+  assert.equal(u.searchParams.get('response_type'), 'id_token');
+  assert.equal(u.searchParams.get('client_id'), Y.GOOGLE_CLIENT_ID);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const tok = (p) => `${b64({ alg: 'RS256' })}.${b64(p)}.sig`;
+  const saved = { state: 'S1', nonce: 'N1', search: '?join=1', t: 1000 };
+  const good = tok({ nonce: 'N1', aud: Y.GOOGLE_CLIENT_ID, email: 'x@y.z', name: 'שלום' });
+  assert.equal(Y.readReturn('', saved, 2000), null);
+  assert.equal(Y.readReturn('#foo=1', saved, 2000), null);
+  assert.deepEqual(Y.readReturn(`#state=S1&id_token=${good}`, saved, 2000), { idToken: good, search: '?join=1' });
+  assert.deepEqual(Y.readReturn(`#state=S2&id_token=${good}`, saved, 2000), { error: 'yenta/state-mismatch' });
+  assert.deepEqual(Y.readReturn(`#state=S1&id_token=${good}`, null, 2000), { error: 'yenta/state-mismatch' });
+  assert.deepEqual(Y.readReturn(`#state=S1&id_token=${good}`, saved, 1000 + Y.SIGNIN_MAX_MS + 1), { error: 'yenta/return-too-late' });
+  assert.deepEqual(Y.readReturn(`#state=S1&id_token=${tok({ nonce: 'N2', aud: Y.GOOGLE_CLIENT_ID })}`, saved, 2000), { error: 'yenta/nonce-mismatch' });
+  assert.deepEqual(Y.readReturn(`#state=S1&id_token=${tok({ nonce: 'N1', aud: 'other' })}`, saved, 2000), { error: 'yenta/wrong-audience' });
+  assert.deepEqual(Y.readReturn('#state=S1&error=access_denied', saved, 2000), { error: 'google/access_denied' });
+  // the failure record: exactly guest-telemetry's required keys, no account, no email, no free text
+  const f = Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: new Date(), session: '0123456789abcdef', way: 'redirect', dev: 'android-app', code: 'auth/network-request-failed <x@y.z>' });
+  assert.deepEqual(Object.keys(f).sort(), ['at', 'detail', 'email', 'event', 'id', 'link', 'session']);
+  assert.equal(f.email, null); assert.equal(f.link, 'yenta'); assert.equal(f.event, 'signin-fail');
+  assert.equal(f.detail, 'redirect android-app other');
+  assert.equal(Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: 1, session: '0123456789abcdef', way: 'popup', dev: 'iphone-app', code: 'auth/network-request-failed' }).detail, 'popup iphone-app auth/network-request-failed');
+  assert.equal(Y.signinFailDoc({ id: 'bad', session: '0123456789abcdef' }), null);
+});
