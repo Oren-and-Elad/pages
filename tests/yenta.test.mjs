@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { access, message, talk } from '../yenta/logic.mjs';
+import * as Y from '../yenta/logic.mjs';
 
 test('access: a director asks; a guest of yenta before the end asks; off, ended or another room does not', () => {
   const now = 1000;
@@ -293,4 +294,14 @@ test('Telemetry: one document per step, exactly the rules\' keys, never typed wo
   assert.equal(devOf({ ios: true, standalone: true }), 'iphone-app');
   assert.equal(devOf({ android: true }), 'android-browser');
   assert.equal(devOf({}), 'desktop-browser');
+});
+
+test('open sign-up: only the ?join=1 link asks to join, and the join step is a valid telemetry doc', () => {
+  assert.equal(Y.joinWanted('?join=1'), true);
+  assert.equal(Y.joinWanted('?a=b&join=1'), true);
+  assert.equal(Y.joinWanted('?join=10'), false);
+  assert.equal(Y.joinWanted(''), false);
+  assert.ok(Y.JOIN_WAIT_MS >= 30000);
+  const d = Y.telDoc({ id: '12345678-1234-1234-1234-123456789abc', at: new Date(), uid: 'U1', session: '0123456789abcdef', event: 'step', detail: 'join' });
+  assert.deepEqual(Object.keys(d).sort(), ['at', 'detail', 'event', 'id', 'session', 'uid']);
 });

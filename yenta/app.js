@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32 } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -88,6 +88,7 @@ onAuthStateChanged(auth, async (user) => {
     try { room = (await getDoc(doc(db, 'elad-oren-rooms', ROOM))).data() || {}; } catch { room = { guestsOff: true }; }
   }
   const a = access({ director: !!director, guest, room });
+  if (a === 'denied' && joinWanted(location.search)) return askToJoin(user);
   if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = false; return; }
   me = { user, name: director || guest.name.trim(), guest: !director };
   $('gear').hidden = !(director || isFounder(user.email));
@@ -100,6 +101,22 @@ onAuthStateChanged(auth, async (user) => {
   watch('a', 'fromUid'); watch('b', 'askerUid');
   pushTel(true);
 });
+
+// ---- Open sign-up (Oren, card in #mait, 4 Dec 2026): the one link is this page with ?join=1. A signed-in account that
+// is not invited writes ONE telemetry step `join` for its own uid (the store firestore.rules already allows); the Mac
+// (proto/join.mjs) lets it in while sign-up is open and under its cap, by adding the guest doc. The page waits for its
+// own guest doc (which it may read) and reloads into the app; if none comes, sign-up is closed or full.
+async function askToJoin(user) {
+  say('מכניסה אותך לינטה, רגע... · Letting you in, one moment...'); $('out').hidden = false;
+  const d = telDoc({ id: crypto.randomUUID(), at: new Date(), uid: user.uid, session: telSession, event: 'step', detail: 'join', ms: null, ok: null, dev: devOf(DEV) });
+  try { if (!d) throw new Error('bad'); await setDoc(doc(db, TEL_STORE, d.id), d); } catch { say('ההצטרפות לא הצליחה. נסו שוב בעוד רגע. · Joining failed, try again in a moment.'); return; }
+  const until = Date.now() + JOIN_WAIT_MS;
+  while (Date.now() < until && auth.currentUser?.uid === user.uid) {
+    await new Promise((r) => setTimeout(r, 3000));
+    try { if ((await getDoc(doc(db, 'elad-oren-guests', user.email.toLowerCase()))).exists()) { location.replace(location.pathname); return; } } catch { /* not yet readable */ }
+  }
+  if (auth.currentUser?.uid === user.uid) say('ההרשמה סגורה כרגע או שהמקומות נגמרו. תודה שבאת! · Sign-up is closed or full right now. Thank you for coming!');
+}
 
 function draw() {
   const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
