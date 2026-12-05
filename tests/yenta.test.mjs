@@ -445,3 +445,43 @@ test('the app holds a screen wake lock during a call', () => {
   assert.match(src, /visibilitychange', \(\) => \{ if \(pc && document\.visibilityState === 'visible'\) keepAwake\(true\)/);
   assert.match(src, /w\?\.release\(\)/);
 });
+
+// ---- Yenta's notebook (Oren, #mait, 6 Dec 2026)
+test('notebook: the ask and its answer stay out of the talk, never make it wait, and the latest answer is read', async () => {
+  const { talk: tk, NOTEBOOK, notebookOf, nbPill } = await import('../yenta/logic.mjs');
+  const rows = [
+    { id: 'm1', fromUid: 'u', text: 'שלום', createdAt: 1 },
+    { id: 'a1', askerUid: 'u', questionId: 'm1', text: 'היי!', createdAt: 2 },
+    { id: 'n1', fromUid: 'u', text: NOTEBOOK, createdAt: 3 },
+    { id: 'n1a', askerUid: 'u', questionId: 'n1', text: '📓 2/6 · not-ready\n• מה אתה מחפש\n• איפה אתה גר', createdAt: 4 },
+    { id: 'm2', fromUid: 'u', text: 'עוד משהו', createdAt: 5 },
+    { id: 'n2', fromUid: 'u', text: NOTEBOOK, createdAt: 6 },
+    { id: 'n2a', askerUid: 'u', questionId: 'n2', text: '📓 3/6 · not-ready\n• מה אתה מחפש', createdAt: 7 },
+  ];
+  const t = tk(rows, 'u');
+  assert.deepEqual(t.items.map((x) => x.id), ['m1', 'a1', 'm2']);
+  assert.equal(t.waiting, true, 'a notebook answer is not the answer to a real message');
+  assert.equal(tk(rows.slice(0, 4), 'u').waiting, false, 'a notebook ask on its way never shows Yenta thinking');
+  assert.equal(tk(rows.slice(0, 3), 'u').waiting, false);
+  const nb = notebookOf(rows, 'u');
+  assert.deepEqual({ ...nb }, { pages: 3, of: 6, ready: false, missing: ['מה אתה מחפש'], at: 7, q: 'n2' });
+  assert.equal(nbPill(nb), '📓 3/6');
+  assert.equal(notebookOf(rows, 'other'), null);
+  assert.equal(nbPill(null), '📓 0/6');
+  const full = notebookOf([{ id: 'x', askerUid: 'u', text: '📓 6/6 · ready\nהמחברת מלאה: אני יכולה לצאת לחפש לך. · My notebook is full.', createdAt: 9 }], 'u');
+  assert.equal(full.ready, true); assert.deepEqual(full.missing, []);
+  assert.equal(nbPill(full, 'he'), '📓 מוכנה'); assert.equal(nbPill(full, 'en'), '📓 ready');
+});
+test('notebook: asked once on open and after each newer answer of Yenta, never during a call, a wait or another ask', async () => {
+  const { notebookDue, NB_GAP_MS } = await import('../yenta/logic.mjs');
+  const items = [{ me: true, at: 1 }, { me: false, at: 2 }];
+  const base = { loaded: true, items, now: 100000, lastAsk: 0 };
+  assert.equal(notebookDue({ ...base, loaded: false }), false);
+  assert.equal(notebookDue({ ...base }), true, 'on app open');
+  assert.equal(notebookDue({ ...base, opened: true, nb: { at: 3 } }), false, 'nothing new');
+  assert.equal(notebookDue({ ...base, opened: true, nb: { at: 1 } }), true, 'after a message or a call');
+  assert.equal(notebookDue({ ...base, opened: true, nb: null }), true);
+  assert.equal(notebookDue({ ...base, opened: true, items: [], nb: null }), false, 'an empty talk has nothing new');
+  for (const k of ['asking', 'call', 'waiting']) assert.equal(notebookDue({ ...base, [k]: true }), false, k);
+  assert.equal(notebookDue({ ...base, lastAsk: base.now - NB_GAP_MS + 1 }), false, 'spaced');
+});

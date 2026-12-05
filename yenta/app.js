@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -133,6 +133,7 @@ function draw() {
   const reacted = { ...tapped, ...r0 }; // a tap shows at once, before its line comes back
   mt.list = matchesOf(items, reacted);
   drawSettings(); drawInvite(); drawAbout(); $('fb').hidden = false;
+  drawNb(items, waiting);
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
@@ -578,7 +579,7 @@ function drawStageCard(m) {
 function drawMatchBtn() {
   // the header is narrow on a phone: the pill is the heart and the count; its name is for screen readers
   $('matchbtn').textContent = `💛 ${mt.list.length}`; $('matchbtn').setAttribute('aria-label', T.matches);
-  $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || !mt.list.length;
+  $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || nb.open || !mt.list.length;
 }
 function drawMatches() {
   if (!mt.open) return;
@@ -649,6 +650,59 @@ function drawAbout() {
 $('aboutbtn').onclick = askAbout;
 $('aboutback').onclick = () => { if (history.state?.yentaAbout) history.back(); else openAbout(false); };
 addEventListener('popstate', () => { if (ab.open) openAbout(false); });
+
+// ---- Yenta's notebook (Oren, #mait, 6 Dec 2026: no skipping; the person always knows they are inside a process). A small
+// pill in the header, always there once signed in: '📓 3/6' filling page by page, '📓 ready' when full. It asks the Mac
+// (NOTEBOOK, plumbing, no model call, nothing kept) on app open and after every answer of Yenta's (a message, a call's
+// end); tapping it opens a calm screen with what Yenta still needs to know, one line each, and "let's talk about it",
+// which starts the voice call. Asking her to search before it is full: she says so herself (the Mac's peekLine).
+const nb = { cur: null, opened: false, asking: '', lastAsk: 0, open: false, timer: null };
+$('nbface').innerHTML = yentaSvg('proud');
+$('nbback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
+$('nbtalk').textContent = `🎙️ ${T.nbTalk}`;
+async function askNb() {
+  nb.opened = true; nb.lastAsk = Date.now(); nb.asking = 'sending';
+  try { nb.asking = (await post(NOTEBOOK)).id; } catch { nb.asking = ''; return; }
+  clearTimeout(nb.timer); nb.timer = setTimeout(() => { nb.asking = ''; }, 30000); // a lost answer never blocks the next ask
+}
+function drawNb(items, waiting) {
+  if (!me) return;
+  const got = notebookOf(rows.b, me.user.uid);
+  if (got && (!nb.cur || got.at >= nb.cur.at)) nb.cur = got;
+  if (nb.asking && got && got.q === nb.asking) { nb.asking = ''; clearTimeout(nb.timer); }
+  if (notebookDue({ loaded: loaded.a && loaded.b, items, nb: nb.cur, opened: nb.opened, asking: !!nb.asking, call: !!pc, waiting, lastAsk: nb.lastAsk })) askNb();
+  const b = $('nbbtn'); const c = nb.cur;
+  b.hidden = !c || nb.open;
+  if (!c) return;
+  b.textContent = nbPill(c, LANG);
+  b.style.setProperty('--nb', `${Math.round((100 * c.pages) / c.of)}%`);
+  b.classList.toggle('full', c.ready);
+  b.setAttribute('aria-label', `${T.nb}: ${c.ready ? T.nbReady : T.nbOf(c.pages, c.of)}`);
+  drawNbScreen();
+}
+function drawNbScreen() {
+  const c = nb.cur; if (!nb.open || !c) return;
+  const pages = $('nbpages'); pages.textContent = '';
+  for (let i = 0; i < c.of; i++) { const d = document.createElement('i'); if (i < c.pages) d.className = 'on'; pages.appendChild(d); }
+  $('nbcount').textContent = c.ready ? T.nbFull : T.nbOf(c.pages, c.of);
+  $('nbwhy').textContent = c.ready ? '' : (c.missing.length ? T.nbWhy : T.nbEmpty); $('nbwhy').hidden = c.ready;
+  const ul = $('nblist'); ul.textContent = '';
+  for (const m of c.missing) { const li = document.createElement('li'); li.dir = 'auto'; li.textContent = m; ul.appendChild(li); }
+  ul.hidden = !c.missing.length;
+  $('nbtalk').hidden = !!pc;
+}
+function openNb(on) {
+  if (on && !nb.open) tel('screen', 'notebook');
+  if (on && (ab.open || mt.open)) { openAbout(false); openMatches(false); }
+  nb.open = on; $('nb').hidden = !on;
+  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; $('matchbtn').hidden = true; drawNbScreen(); }
+  else if (me && $('perm').hidden && !ab.open && !mt.open) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; drawMatchBtn(); }
+  $('nbbtn').hidden = on || !nb.cur;
+}
+$('nbbtn').onclick = () => { if (pc || nb.open || !$('perm').hidden) return; openNb(true); history.pushState({ yentaNb: 1 }, ''); };
+$('nbback').onclick = () => { if (history.state?.yentaNb) history.back(); else openNb(false); };
+$('nbtalk').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); $('mic').onclick(); };
+addEventListener('popstate', () => { if (nb.open) openNb(false); });
 
 // ---- Telemetry (Oren, #mait, 3 Dec 2026): every screen, tap, permission answer, call and error, per signed-in tester,
 // into its own write-only store (cleo2 #1754, rules: own uid only). Fire and forget: a refused or failed write never
