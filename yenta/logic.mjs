@@ -58,6 +58,9 @@ export function talk(rows, uid) {
 // (`rt-call:rtc_…`, answered "🎙️ ✓"), and `rt-end` when it hangs up. Those three plumbing lines are never shown.
 // INTERVIEW_START — the one message the interview button sends; the server answers it with the consent line first.
 export const INTERVIEW_START = '🎙️ ראיון קולי · Voice interview';
+// DATE_START — the 'I have a date' button's line (Oren, #mait, 5 Dec 2026): Yenta prepares the person for a date from any
+// source and asks how it went the morning after. Exactly the line the Mac's date-logic.mjs DATE_START expects.
+export const DATE_START = '📅 יש לי דייט · I have a date';
 const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 // callKey — the one-use key in an answer, or ''.
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
@@ -271,12 +274,12 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
-    rYes: 'כן, מעניין', rNo: 'לא בשבילי', rMaybe: 'אולי',
+    rYes: 'כן, מעניין', rNo: 'לא בשבילי', rMaybe: 'אולי', date: 'יש לי דייט',
     about: 'מה ינטה יודעת עליי', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
-    rYes: 'Yes, interested', rNo: 'Not for me', rMaybe: 'Maybe',
+    rYes: 'Yes, interested', rNo: 'Not for me', rMaybe: 'Maybe', date: 'I have a date',
     about: 'What Yenta knows', back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
 };

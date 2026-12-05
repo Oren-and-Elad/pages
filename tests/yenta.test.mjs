@@ -378,3 +378,17 @@ test('reaction to a match: the mark is stripped, three buttons only while the ma
   assert.equal(Y.reactOpen(t.items, t.waiting), '', 'the question replaced the buttons');
   assert.ok(Y.TEXT.he.rYes && Y.TEXT.en.rNo && Y.TEXT.he.rMaybe);
 });
+
+test('"I have a date" (Oren, #mait, 5 Dec 2026): the button sends the exact line the Mac expects, labelled in both languages, and the page draws it', async () => {
+  const Y = await import('../yenta/logic.mjs');
+  const fs = await import('node:fs');
+  assert.equal(Y.DATE_START, '📅 יש לי דייט · I have a date'); // = proto/date-logic.mjs DATE_START
+  assert.equal(Y.TEXT.he.date, 'יש לי דייט');
+  assert.equal(Y.TEXT.en.date, 'I have a date');
+  assert.ok(!Y.plumbing({ me: true, text: Y.DATE_START }), 'the tap is a visible line in the talk, not plumbing');
+  const html = fs.readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(html, /<button id="datebtn" type="button">.*data-t="date"/);
+  assert.match(app, /\$\('datebtn'\)\.onclick = \(\) => send\(DATE_START\)/);
+  assert.match(app, /\$\('datebtn'\)\.hidden = live\.consent \|\| !!pc/);
+});
