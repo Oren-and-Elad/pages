@@ -155,7 +155,9 @@ function draw() {
   $('mic').hidden = $('miclbl').hidden = live.consent;
   $('datebtn').hidden = live.consent || !!pc;
   if (!pc) {
-    const line = lastYenta(items);
+    const lastY = items.filter((x) => !x.me).pop();
+    // a match is read on its card below, not twice: the bubble says only that she found someone (5 Dec 2026)
+    const line = lastY?.match && !$('mcard').hidden ? T.fromYenta : lastYenta(items);
     $('say').classList.toggle('dots', waiting || !line);
     $('say').textContent = waiting || !line ? '• • •' : oneLang(line, LANG);
     $('miclbl').textContent = voiceLabel(items, LANG);
@@ -574,7 +576,8 @@ function drawStageCard(m) {
   if (m) { box.appendChild(matchCard(m)); tel('screen', 'match-card'); }
 }
 function drawMatchBtn() {
-  $('matchbtn').textContent = `💛 ${T.matches}${mt.list.length ? ` (${mt.list.length})` : ''}`;
+  // the header is narrow on a phone: the pill is the heart and the count; its name is for screen readers
+  $('matchbtn').textContent = `💛 ${mt.list.length}`; $('matchbtn').setAttribute('aria-label', T.matches);
   $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || !mt.list.length;
 }
 function drawMatches() {

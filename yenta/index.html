@@ -22,7 +22,7 @@
   html, body { margin: 0; height: 100%; background: var(--cream); color: var(--ink); font: 500 16px/1.5 Heebo, Arial, sans-serif; }
   body { display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; height: 100dvh; }
   button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  header { display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 18px 2px; }
+  header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; padding: calc(10px + env(safe-area-inset-top)) 18px 2px; }
   header .wm { font: 400 24px "Secular One", Heebo, sans-serif; color: var(--red); letter-spacing: .5px; display: flex; align-items: center; gap: 5px; flex: 1; }
   header .wm svg { margin-bottom: 6px; }
   header button { background: none; border: 0; color: var(--lab); font-size: 13px; white-space: nowrap; padding: 2px 4px; }
