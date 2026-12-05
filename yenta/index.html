@@ -94,6 +94,26 @@
   #perm .help { color: var(--red); font: 600 15px/1.5 Heebo, sans-serif; max-width: 340px; }
   #perm .help.tip { color: var(--lab); font-weight: 500; }
   #perm .dots3 { display: flex; gap: 6px; } #perm .dots3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); } #perm .dots3 i.on { background: var(--red); }
+  /* Yenta's notebook (Oren, #mait, 6 Dec 2026): a pill that fills page by page, and a calm screen of what is missing */
+  #nbbtn { --nb: 0%; background: linear-gradient(to var(--fill-to, left), var(--mus) var(--nb), #fff var(--nb)); border: 2px solid var(--ink); border-radius: 999px; padding: 3px 10px; font: 700 13px Heebo, sans-serif; color: var(--ink); white-space: nowrap; box-shadow: 2px 2px 0 var(--ink); }
+  [dir="rtl"] #nbbtn { --fill-to: left; } [dir="ltr"] #nbbtn { --fill-to: right; }
+  #nbbtn.full { background: var(--mus); }
+  #nb { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #nb .top { display: flex; align-items: center; gap: 10px; padding: 8px 16px 4px; }
+  #nbback { height: 40px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 700 15px Heebo, sans-serif; padding: 0 14px; }
+  #nb .face svg { width: 64px; animation: none; }
+  #nb h2 { margin: 0; font: 400 22px/1.25 "Secular One", Heebo, sans-serif; color: var(--red); flex: 1; }
+  #nbbody { flex: 1; overflow-y: auto; padding: 6px 20px calc(24px + env(safe-area-inset-bottom)); font: 500 16.5px/1.7 Heebo, sans-serif; unicode-bidi: plaintext; }
+  #nbpages { display: flex; gap: 6px; justify-content: center; margin: 14px 0 4px; }
+  #nbpages i { width: 30px; height: 38px; border: 2px solid var(--ink); border-radius: 4px 8px 8px 4px; background: #fff; }
+  #nbpages i.on { background: var(--mus); }
+  #nbcount { text-align: center; font-weight: 800; margin: 4px 0 10px; }
+  #nbwhy { color: var(--lab); font-size: 15px; margin: 6px 0; }
+  #nblist { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px 10px 14px; padding-inline-start: 32px; margin: 8px 0 16px; }
+  #nblist li { margin: 6px 0; }
+  #nblist li::marker { color: var(--mus); }
+  #nbbody .go { text-align: center; }
+  #nbtalk { height: 52px; border-radius: 26px; border: 2px solid var(--ink); background: var(--red); color: #fff; font: 700 17px Heebo, sans-serif; padding: 0 24px; box-shadow: 3px 3px 0 var(--ink); }
   /* "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): a small pill in the header, and a calm reading screen */
   #aboutbtn { background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 10px; font: 700 13px Heebo, sans-serif; color: var(--ink); box-shadow: 2px 2px 0 var(--mus); white-space: nowrap; }
   #about { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -155,7 +175,7 @@
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
 <div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div><div id="invite" hidden><b>הזמנה · Invite</b><div class="muted">רק לדירקטורים · Directors only</div><input id="invemail" type="email" placeholder="email@gmail.com" autocomplete="off"><input id="invname" type="text" placeholder="שם · Name" maxlength="40"><div class="setbtns"><button id="invgo" type="button">הזמנה · Invite</button></div><div id="invout" class="muted"></div><textarea id="invshare" readonly hidden rows="4"></textarea><div class="setbtns"><button id="invcopy" type="button" hidden>העתקה · Copy</button></div></div></div></div>
 <section id="in">
   <div class="face" id="face0"></div>
@@ -197,6 +217,10 @@
     <div class="lab" id="lock"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><rect x="1.5" y="6" width="10" height="7" rx="2" fill="none" stroke="#4A3A2C" stroke-width="1.6"/><path d="M4 6 V4 Q4 1.5 6.5 1.5 Q9 1.5 9 4 V6" fill="none" stroke="#4A3A2C" stroke-width="1.6"/></svg> <span data-t="lock"></span></div>
   </div>
   <form id="ask" hidden><button id="tovoice" type="button" aria-label="voice"><svg width="18" height="24" viewBox="0 0 26 34" aria-hidden="true"><rect x="7" y="1" width="12" height="20" rx="6" fill="#fff"/><path d="M2 15 Q2 27 13 27 Q24 27 24 15" stroke="#fff" stroke-width="3" fill="none"/><line x1="13" y1="27" x2="13" y2="33" stroke="#fff" stroke-width="3"/></svg></button><textarea id="q" rows="1" maxlength="2000" dir="auto"></textarea><button id="go" class="b1" data-t="send"></button></form>
+</section>
+<section id="nb" hidden aria-labelledby="nbh">
+  <div class="top"><div class="face" id="nbface"></div><h2 id="nbh" data-t="nbTitle"></h2><button id="nbback" type="button"></button></div>
+  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbwhy"></p><ul id="nblist"></ul><div class="go"><button id="nbtalk" type="button">🎙️</button></div></div>
 </section>
 <section id="about" hidden aria-labelledby="abouth">
   <div class="top"><div class="face" id="aface"></div><h2 id="abouth" data-t="aboutTitle"></h2><button id="aboutback" type="button"></button></div>

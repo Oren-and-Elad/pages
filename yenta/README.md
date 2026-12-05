@@ -85,3 +85,12 @@ account, no email): read it with `node kernel2/tools/guest-telemetry.mjs --link 
 `call` event, `ok:false`, detail `fail:<step>:<HTTP status>:<OpenAI error code>` (step = pc, offer, post, answer, id;
 `sock` for the Phonic/ElevenLabs road), never the error's text. A code retrying cannot fix (`logic.mjs NO_RETRY`, e.g.
 `api_key_spend_limit_exceeded`) tells the person voice is unavailable and to write instead of "tap the mic again".
+
+**Yenta's notebook (Oren, 6 Dec 2026, #mait: no skipping; the person always knows they are inside a process).** Yenta
+searches only when her notebook on the person is full. A small pill in the header, always there once signed in, shows
+`📓 3/6` filling page by page (mustard), and `📓 ready` when full. The page sends `__notebook__` (plumbing, never shown,
+never makes the talk wait) on app open and after every answer of Yenta's (a message, a call's end), spaced 15 s; the Mac
+answers with no model call and nothing kept (`~/god-work/mait/proto/logic.mjs notebookLine`): `📓 <pages>/6 ·
+ready|not-ready` and the missing items as `• …` lines. Tapping the pill opens a calm screen: six pages, what Yenta still
+needs to know (one line each) and "let's talk about it", which starts the voice call. `notebookOf`, `notebookDue`,
+`nbPill` in `logic.mjs`; tests in `tests/yenta.test.mjs`.

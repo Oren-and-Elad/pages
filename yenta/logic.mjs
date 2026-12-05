@@ -48,7 +48,8 @@ export function talk(rows, uid) {
   const reacted = {}; // the person's taps under each match (plumbing lines, never shown): the latest wins
   for (const x of [...hidden].sort((a, b) => a.at - b.at)) { const m = x.me && /^react:([A-Za-z0-9_-]{1,60}):(yes|no|maybe)$/.exec(x.text); if (m) reacted[m[1]] = m[2]; }
   out.sort((a, b) => a.at - b.at);
-  const all = [...out, ...hidden];
+  // the notebook's ask and answer (no model call, a quick read) never make the talk wait, nor answer a real message
+  const all = [...out, ...hidden].filter((x) => !(x.me ? x.text === NOTEBOOK : NB_LINE.test(x.text.trim())));
   const lastMine = all.filter((x) => x.me).sort((a, b) => a.at - b.at).pop();
   const waiting = !!lastMine && !all.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
   return { items: out, waiting, reacted };
@@ -68,7 +69,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // ---- the reaction to a match (Oren, #mait, 5 Dec 2026): the Mac ends every match message with `[match:<id>]`; the page
 // strips it and, while that match is Yenta's last line, draws three buttons. A tap sends `react:<id>:yes|no|maybe`
 // (plumbing, never shown); the Mac keeps the tap's words in the talk and, after a no or a maybe, asks one short question.
@@ -308,13 +309,13 @@ export const TEXT = {
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
     rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט',
     matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
-    about: 'מה ינטה יודעת עליי', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
+    about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbTalk: 'בואי נדבר על זה', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
     rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date',
     matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
-    about: 'What Yenta knows', back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
+    about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbTalk: "Let's talk about it", back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
 };
 
@@ -503,3 +504,37 @@ export function signinFailDoc({ id, at, session, way, dev, code }) {
   return { id, at, link: 'yenta', event: 'signin-fail', session, detail: `${w} ${d} ${c}`, email: null };
 }
 export const GUEST_TEL_STORE = 'guest-telemetry';
+
+// ---- Yenta's notebook (Oren, #mait, 6 Dec 2026: no skipping; the person always sees they are inside a process). Yenta
+// searches only when her notebook on the person is full. The page sends NOTEBOOK (plumbing, never shown); the Mac
+// answers with no model call and nothing kept (~/god-work/mait/proto/logic.mjs notebookLine): `📓 <pages>/<of> ·
+// ready|not-ready`, then the missing items as `• …` lines. The page shows it as a small always-visible pill that fills
+// page by page, and a calm screen listing what is still missing, with "let's talk about it" (the voice call).
+export const NOTEBOOK = '__notebook__';
+export const NB_LINE = /^📓 (\d+)\/(\d+) · (ready|not-ready)/;
+// notebookOf — the person's latest notebook answer as { pages, of, ready, missing, at }, or null before any
+export function notebookOf(rows, uid) {
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || typeof r.text !== 'string') continue;
+    const lines = r.text.trim().split('\n'); const m = NB_LINE.exec(lines[0] || '');
+    if (!m) continue;
+    const at = ms(r.createdAt);
+    if (best && at < best.at) continue;
+    const of = Math.max(1, Number(m[2])); const ready = m[3] === 'ready';
+    best = { pages: ready ? of : Math.min(of, Number(m[1])), of, ready, missing: ready ? [] : lines.slice(1).map((l) => l.trim()).filter((l) => l.startsWith('• ')).map((l) => l.slice(2).trim()).filter(Boolean), at, q: r.questionId || '' };
+  }
+  return best;
+}
+// notebookDue — ask again? Once when the app opens (`opened` false), and after every answer of Yenta's (a message's, a
+// call's end) that is newer than the notebook we hold; never while a call is open, while the talk waits, or while one ask
+// is already on its way. The page also spaces asks (NB_GAP_MS), so a burst of lines never floods the Mac.
+export const NB_GAP_MS = 15000;
+export function notebookDue({ loaded = false, items = [], nb = null, opened = false, asking = false, call = false, waiting = false, lastAsk = 0, now = Date.now() } = {}) {
+  if (!loaded || asking || call || waiting || now - lastAsk < NB_GAP_MS) return false;
+  if (!opened) return true;
+  const lastY = (items || []).filter((x) => !x.me).reduce((m, x) => Math.max(m, x.at || 0), 0);
+  return !!lastY && (!nb || lastY > nb.at);
+}
+// nbPill — the pill's text: '📓 3/6', or '📓 ready' when full
+export const nbPill = (nb, lang = 'he') => (nb?.ready ? `📓 ${TEXT[lang === 'en' ? 'en' : 'he'].nbReady}` : `📓 ${nb ? nb.pages : 0}/${nb ? nb.of : 6}`);
