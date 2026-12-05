@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactOpen, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactOpen, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -67,6 +67,7 @@ function stopMeter() { try { meter?.ctx.close(); } catch { /* closed */ } meter 
 // voice first: the big mic is the one action; "write instead" opens the same talk as text
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); $('stage').scrollTop = $('stage').scrollHeight; } };
 $('kbd').onclick = () => writing(true);
+$('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
 $('tovoice').onclick = () => writing(false);
 
 // Google: the popup in a browser tab; in the installed app the page's own redirect (logic.mjs signinWay, googleAuthUrl).
@@ -145,6 +146,7 @@ function draw() {
   const rid = live.consent ? '' : reactOpen(items, waiting); // under a match: yes / not for me / maybe (Oren, #mait, 5 Dec 2026)
   $('react').hidden = !rid; $('react').dataset.id = rid;
   $('mic').hidden = $('miclbl').hidden = live.consent;
+  $('datebtn').hidden = live.consent || !!pc;
   if (!pc) {
     const line = lastYenta(items);
     $('say').classList.toggle('dots', waiting || !line);
@@ -183,7 +185,7 @@ const audio = new Audio(); audio.autoplay = true; audio.playsInline = true;
 function showCall(on) {
   $('mic').classList.toggle('end', on); $('mic').classList.toggle('ring', !on && !live.consent);
   $('mic').setAttribute('aria-label', on ? T.end : 'mic');
-  $('kbd').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me;
+  $('kbd').hidden = $('datebtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me;
   if (on) {
     writing(false); $('miclbl').textContent = T.end; $('say').classList.add('dots'); $('say').textContent = T.connecting; $('heard').textContent = '';
     const t0 = Date.now(); clearInterval(clock);
