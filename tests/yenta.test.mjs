@@ -392,3 +392,56 @@ test('"I have a date" (Oren, #mait, 5 Dec 2026): the button sends the exact line
   assert.match(app, /\$\('datebtn'\)\.onclick = \(\) => send\(DATE_START\)/);
   assert.match(app, /\$\('datebtn'\)\.hidden = live\.consent \|\| !!pc/);
 });
+
+// ---- the match card (Oren, #mait, 5 Dec 2026): the Mac's [mcard:…] (proto react-logic cardMark) is drawn as a card,
+// stays until answered, and every match is listed on the "matches" screen
+{
+  const b64 = (o) => Buffer.from(JSON.stringify(o), 'utf8').toString('base64url');
+  const uid = 'u1';
+  const card = { name: 'דנה', age: 34, city: 'ניוטאון', why: 'שניכם אוהבים ים', watch: 'היא גרה רחוק', chance: 62, invented: true };
+  const rows = [
+    { id: 'q1', fromUid: uid, text: 'תמצאי לי', createdAt: 1 },
+    { id: 'a1', askerUid: uid, questionId: 'q1', text: `היי, מצאתי לך את דנה\n[match:sim-7][mcard:${b64(card)}]`, createdAt: 2 },
+  ];
+  test('a match message carries its card; the marks never show in the text', () => {
+    const { items, reacted } = talk(rows, uid);
+    const m = items.find((x) => x.match);
+    assert.equal(m.match, 'sim-7');
+    assert.deepEqual(m.card, card);
+    assert.equal(m.text, 'היי, מצאתי לך את דנה');
+    assert.deepEqual(reacted, {});
+    assert.equal(Y.cardHead(card), 'דנה, 34 · ניוטאון');
+    assert.equal(Y.cardHead({ name: 'נועה' }), 'נועה');
+  });
+  test('the stage keeps the newest unanswered match; a tap answers it; the list keeps them all, newest first', () => {
+    let t = talk(rows, uid);
+    assert.equal(Y.stageMatch(t.items, t.reacted).id, 'sim-7');
+    const more = [...rows, { id: 'q2', fromUid: uid, text: 'react:sim-7:yes', createdAt: 3 }, { id: 'a2', askerUid: uid, questionId: 'q2', text: 'איזה כיף', createdAt: 4 },
+      { id: 'a3', askerUid: uid, text: 'עוד אחת\n[match:sim-9]', createdAt: 5 }];
+    t = talk(more, uid);
+    assert.deepEqual(t.reacted, { 'sim-7': 'yes' });
+    assert.ok(!t.items.some((x) => /react:/.test(x.text)), 'the tap line is plumbing');
+    const list = Y.matchesOf(t.items, t.reacted);
+    assert.deepEqual(list.map((m) => [m.id, m.r, !!m.card]), [['sim-9', '', false], ['sim-7', 'yes', true]]);
+    assert.equal(Y.stageMatch(t.items, t.reacted).id, 'sim-9'); // a match from before the card still shows, as its text
+  });
+  test('a broken or foreign card is no card', () => {
+    assert.equal(Y.cardOf('[mcard:!!!!]'), null);
+    assert.equal(Y.cardOf(`[mcard:${b64({ age: 30 })}]`), null); // no name
+    assert.deepEqual(Y.cardOf(`[mcard:${b64({ name: 'x', age: 300, chance: 150, evil: '<b>' })}]`), { name: 'x' });
+  });
+  test('the three card buttons: want to meet / not for me / tell me more, in both languages', () => {
+    assert.equal(Y.TEXT.he.rYes, 'רוצה להכיר'); assert.equal(Y.TEXT.he.rMaybe, 'ספרי לי עוד');
+    assert.equal(Y.TEXT.en.rYes, 'I want to meet'); assert.equal(Y.TEXT.en.rMaybe, 'Tell me more');
+    for (const k of ['matches', 'matchesTitle', 'noMatches', 'chance', 'watch', 'invented', 'saidYes', 'saidNo', 'saidMaybe', 'fromYenta']) assert.ok(Y.TEXT.he[k] && Y.TEXT.en[k], k);
+  });
+}
+// ---- the screen never sleeps during a call (Oren, #mait, 5 Dec 2026): the app asks for a screen wake lock when a call
+// opens, asks again when it comes back to the front, and lets go when the call ends
+test('the app holds a screen wake lock during a call', () => {
+  const src = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(src, /navigator\.wakeLock\.request\('screen'\)/);
+  assert.match(src, /function showCall\(on\) \{\n  keepAwake\(on\);/);
+  assert.match(src, /visibilitychange', \(\) => \{ if \(pc && document\.visibilityState === 'visible'\) keepAwake\(true\)/);
+  assert.match(src, /w\?\.release\(\)/);
+});

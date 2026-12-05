@@ -42,14 +42,16 @@ export function talk(rows, uid) {
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
-    if (!me && matchOf(x.text)) { x.match = matchOf(x.text); x.text = x.text.replace(MATCH_MARK, '').trim(); }
+    if (!me && matchOf(x.text)) { x.match = matchOf(x.text); x.card = cardOf(x.text); x.text = x.text.replace(CARD_MARK, '').replace(MATCH_MARK, '').trim(); }
     out.push(x);
   }
+  const reacted = {}; // the person's taps under each match (plumbing lines, never shown): the latest wins
+  for (const x of [...hidden].sort((a, b) => a.at - b.at)) { const m = x.me && /^react:([A-Za-z0-9_-]{1,60}):(yes|no|maybe)$/.exec(x.text); if (m) reacted[m[1]] = m[2]; }
   out.sort((a, b) => a.at - b.at);
   const all = [...out, ...hidden];
   const lastMine = all.filter((x) => x.me).sort((a, b) => a.at - b.at).pop();
   const waiting = !!lastMine && !all.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
-  return { items: out, waiting };
+  return { items: out, waiting, reacted };
 }
 
 // ---- voice (Oren, 3 Dec 2026, #mait): the interview is a live call with OpenAI's speech-to-speech model (gpt-realtime)
@@ -73,6 +75,36 @@ export const plumbing = (r) => (r.me && r.text === ABOUT_ME) || (r.me && /^(rt-(
 const MATCH_MARK = /\s*\[match:([A-Za-z0-9_-]{1,60})\]/;
 export const matchOf = (text) => (MATCH_MARK.exec(String(text || '')) || [])[1] || '';
 export const REACTIONS = ['yes', 'no', 'maybe'];
+// ---- the match card (Oren, #mait, 5 Dec 2026: "I have never seen a single match"): the Mac's match message also carries
+// `[mcard:<base64url JSON>]` (name, age, city, why, watch, chance, invented). The page strips it and draws a calm card in
+// v5's style, on the stage (during and after a call) and on the "matches" screen. Buttons: want to meet / not for me /
+// tell me more = react yes / no / maybe.
+const CARD_MARK = /\s*\[mcard:([A-Za-z0-9_-]{4,3000})\]/;
+const CARD_STR = { name: 40, city: 40, why: 300, watch: 300 };
+// cardOf — the card in a message, cleaned (known keys only, capped), or null.
+export function cardOf(text) {
+  const m = CARD_MARK.exec(String(text || '')); if (!m) return null;
+  let j = null;
+  try { const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); j = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0)))); } catch { return null; }
+  if (!j || typeof j !== 'object') return null;
+  const c = {};
+  for (const [k, n] of Object.entries(CARD_STR)) if (typeof j[k] === 'string' && j[k].trim()) c[k] = j[k].trim().slice(0, n);
+  if (Number.isInteger(j.age) && j.age >= 18 && j.age <= 99) c.age = j.age;
+  if (Number.isInteger(j.chance) && j.chance >= 1 && j.chance <= 99) c.chance = j.chance;
+  if (j.invented === true) c.invented = true;
+  return c.name ? c : null;
+}
+// cardHead — "דנה, 34 · ניוטאון" (what is known of it)
+export const cardHead = (c = {}) => [[c.name, c.age].filter(Boolean).join(', '), c.city].filter(Boolean).join(' · ');
+// matchesOf — every match in the talk, newest first: { id, card (or null for one from before the card), text, at, r }
+// where r is the person's reaction ('yes' | 'no' | 'maybe' | '').
+export function matchesOf(items = [], reacted = {}) {
+  const out = [];
+  for (const x of items || []) if (!x.me && x.match) out.push({ id: x.match, card: x.card || null, text: x.text, at: x.at, r: reacted[x.match] || '' });
+  return out.reverse();
+}
+// stageMatch — the match the stage shows: the newest one the person has not answered yet, or null.
+export const stageMatch = (items = [], reacted = {}) => matchesOf(items, reacted).find((m) => !m.r) || null;
 export const reactLine = (id, r) => (/^[A-Za-z0-9_-]{1,60}$/.test(String(id || '')) && REACTIONS.includes(r) ? `react:${id}:${r}` : null);
 // reactOpen — the match id the buttons answer: Yenta's last line is a match and nothing came after it; '' otherwise
 export function reactOpen(items, waiting = false) {
@@ -274,12 +306,14 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
-    rYes: 'כן, מעניין', rNo: 'לא בשבילי', rMaybe: 'אולי', date: 'יש לי דייט',
+    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט',
+    matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
     about: 'מה ינטה יודעת עליי', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
-    rYes: 'Yes, interested', rNo: 'Not for me', rMaybe: 'Maybe', date: 'I have a date',
+    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date',
+    matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
     about: 'What Yenta knows', back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
 };

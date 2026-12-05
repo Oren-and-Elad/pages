@@ -72,7 +72,7 @@
   #kbd span { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; }
   /* writing: the same talk, as text */
   #app.writing .face svg { width: 74px; }
-  #app.writing #say, #app.writing #heard, #app.writing #dock, #app.writing #lock { display: none; }
+  #app.writing #say, #app.writing #heard, #app.writing #dock, #app.writing #lock, #app.writing #mcard { display: none; }
   #chat { padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
   .yb, .ub { max-width: 82%; padding: 9px 12px; font: 500 15.5px/1.5 Heebo, sans-serif; white-space: pre-wrap; word-wrap: break-word; unicode-bidi: plaintext; }
   .yb { background: #fff; border: 2px solid var(--ink); border-radius: 18px 18px 4px 18px; align-self: flex-start; }
@@ -110,6 +110,34 @@
   #aboutbody p { margin: 0; }
   #aboutbody .note { color: var(--lab); font-size: 14.5px; text-align: center; margin: 16px 6px; }
   #aboutbody .dots { text-align: center; letter-spacing: 3px; font-weight: 800; margin-top: 30px; }
+  /* the match card (Oren, #mait, 5 Dec 2026), v5's "ההצעה" screen: a warm tile with the name badge, Yenta's red line,
+     why / what to watch, the chance, and three calm buttons. Shown on the stage and on the "matches" screen. */
+  #matchbtn { background: var(--mus); border: 2px solid var(--ink); border-radius: 999px; padding: 3px 10px; font: 700 13px Heebo, sans-serif; color: var(--ink); white-space: nowrap; }
+  .mc { margin: 12px 16px; background: #fff; border: 2px solid var(--ink); border-radius: 20px; overflow: hidden; box-shadow: 4px 4px 0 var(--mus); text-align: start; unicode-bidi: plaintext; }
+  #chat .mc { margin: 4px 0; align-self: stretch; }
+  .mc .tile { position: relative; height: 116px; background: linear-gradient(135deg, #E9A27A, #F6D3A6); display: flex; align-items: center; justify-content: center; border-bottom: 2px solid var(--ink); }
+  .mc .ini { width: 70px; height: 70px; border-radius: 50%; background: var(--cream); border: 2px solid var(--ink); font: 400 34px "Secular One", Heebo, sans-serif; color: var(--red); display: flex; align-items: center; justify-content: center; }
+  .mc .badge { position: absolute; bottom: 10px; inset-inline-start: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 1px 10px; font: 400 18px "Secular One", Heebo, sans-serif; transform: rotate(-2deg); }
+  .mc .tag { position: absolute; top: 9px; inset-inline-end: 10px; background: var(--mus); border: 1.5px solid var(--ink); border-radius: 999px; padding: 0 9px; font: 800 12px Heebo, sans-serif; }
+  .mc .kick { padding: 10px 14px 0; font: 800 13px Heebo, sans-serif; color: var(--lab); }
+  .mc .q { padding: 2px 14px 0; font: 400 19px/1.35 "Secular One", Heebo, sans-serif; color: var(--red); }
+  .mc ul { list-style: none; margin: 8px 14px 4px; padding: 0; }
+  .mc li { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font: 500 15.5px/1.45 Heebo, sans-serif; }
+  .mc li i { flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--cream); border: 1.5px solid var(--ink); font-style: normal; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .mc li b { font-weight: 800; }
+  .mc .txt { margin: 8px 14px; font: 500 15px/1.5 Heebo, sans-serif; white-space: pre-wrap; max-height: 9em; overflow: hidden; }
+  .mc .ch { margin: 4px 14px 10px; font: 700 13px Heebo, sans-serif; color: var(--lab); }
+  .mc .bar { height: 8px; border-radius: 99px; background: var(--soft); margin-top: 4px; overflow: hidden; } .mc .bar i { display: block; height: 100%; background: var(--red); border-radius: 99px; }
+  .mc .btns { display: grid; gap: 8px; padding: 4px 14px 14px; }
+  .mc .btns .b1, .mc .btns .b2 { width: 100%; height: 46px; }
+  .mc .btns .b3 { background: none; border: 0; color: var(--lab); font: 700 14px Heebo, sans-serif; height: 34px; text-decoration: underline; text-underline-offset: 3px; }
+  .mc .done { padding: 0 14px 14px; font: 700 14px Heebo, sans-serif; color: var(--lab); }
+  #matches { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #matches .top { display: flex; align-items: center; gap: 10px; padding: 8px 16px 4px; }
+  #matches h2 { margin: 0; font: 400 22px/1.25 "Secular One", Heebo, sans-serif; color: var(--red); flex: 1; }
+  #matchback { height: 40px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 700 15px Heebo, sans-serif; padding: 0 14px; }
+  #matchbody { flex: 1; overflow-y: auto; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+  #matchbody .note { color: var(--lab); font-size: 14.5px; text-align: center; margin: 24px 20px; }
   [hidden] { display: none !important; }
   #gear { background: none; border: 0; font-size: 22px; cursor: pointer; padding: 4px 8px; }
   #settings { position: fixed; inset: 0; background: rgba(43,33,64,.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
@@ -127,7 +155,7 @@
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm">ינטה<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
 <div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div><div id="invite" hidden><b>הזמנה · Invite</b><div class="muted">רק לדירקטורים · Directors only</div><input id="invemail" type="email" placeholder="email@gmail.com" autocomplete="off"><input id="invname" type="text" placeholder="שם · Name" maxlength="40"><div class="setbtns"><button id="invgo" type="button">הזמנה · Invite</button></div><div id="invout" class="muted"></div><textarea id="invshare" readonly hidden rows="4"></textarea><div class="setbtns"><button id="invcopy" type="button" hidden>העתקה · Copy</button></div></div></div></div>
 <section id="in">
   <div class="face" id="face0"></div>
@@ -156,6 +184,7 @@
     <div class="lab" id="callinfo" hidden><span class="live" data-t="oncall"></span> · <span id="clock">0:00</span></div>
     <div class="say" id="say" dir="auto"></div>
     <div class="tr" id="heard" dir="auto"></div>
+    <div id="mcard" hidden></div>
     <main id="chat" hidden aria-live="polite"></main>
   </div>
   <div id="react" hidden><button id="ryes" type="button"></button><button id="rno" type="button"></button><button id="rmaybe" type="button"></button></div>
@@ -172,6 +201,10 @@
 <section id="about" hidden aria-labelledby="abouth">
   <div class="top"><div class="face" id="aface"></div><h2 id="abouth" data-t="aboutTitle"></h2><button id="aboutback" type="button"></button></div>
   <div id="aboutbody" dir="auto" aria-live="polite"></div>
+</section>
+<section id="matches" hidden aria-labelledby="matchh">
+  <div class="top"><h2 id="matchh" data-t="matchesTitle"></h2><button id="matchback" type="button"></button></div>
+  <div id="matchbody" aria-live="polite"></div>
 </section>
 <div id="msg" role="status"></div>
 <script type="module" src="app.js"></script>
