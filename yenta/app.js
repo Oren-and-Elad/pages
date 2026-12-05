@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactOpen, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -129,7 +129,9 @@ async function askToJoin(user) {
 }
 
 function draw() {
-  const { items, waiting } = talk([...rows.a, ...rows.b], me.user.uid);
+  const { items, waiting, reacted: r0 } = talk([...rows.a, ...rows.b], me.user.uid);
+  const reacted = { ...tapped, ...r0 }; // a tap shows at once, before its line comes back
+  mt.list = matchesOf(items, reacted);
   drawSettings(); drawInvite(); drawAbout(); $('fb').hidden = false;
   const c = $('chat'); c.textContent = '';
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
@@ -138,13 +140,18 @@ function draw() {
   if (!opened && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; send(INTERVIEW_START); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
   if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
-  for (const x of items) { const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b); }
+  for (const x of items) {
+    if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
+    const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b);
+  }
   if (waiting) { const t = document.createElement('div'); t.className = 'lab'; t.textContent = T.typing; c.appendChild(t); }
   $('go').disabled = waiting;
   live.waiting = waiting; live.consent = !waiting && askingConsent(items);
   $('consent').hidden = !live.consent;
-  const rid = live.consent ? '' : reactOpen(items, waiting); // under a match: yes / not for me / maybe (Oren, #mait, 5 Dec 2026)
-  $('react').hidden = !rid; $('react').dataset.id = rid;
+  // the match card replaces the three loose buttons (Oren, #mait, 5 Dec 2026): the newest unanswered match stays on the
+  // stage, during the call and after it, until he answers it; every match is on the "matches" screen
+  $('react').hidden = true;
+  drawStageCard(live.consent ? null : stageMatch(items, reacted)); drawMatchBtn(); drawMatches();
   $('mic').hidden = $('miclbl').hidden = live.consent;
   $('datebtn').hidden = live.consent || !!pc;
   if (!pc) {
@@ -182,10 +189,26 @@ $('ask').onsubmit = async (e) => { e.preventDefault(); if (await send($('q').val
 // her voice while she answers; the bubble shows what she is saying, the line under it what she heard.
 let mic = null; let pc = null; let clock = null;
 const audio = new Audio(); audio.autoplay = true; audio.playsInline = true;
+// ---- the screen stays awake during a call (Oren, #mait, 5 Dec 2026, asked several times inside talks): a Screen Wake
+// Lock while a call is open, asked again when the page comes back to the front (the browser drops it when hidden), let
+// go when the call ends. Where the phone has no wake lock it is one telemetry step, never an error on screen.
+let wake = null;
+async function keepAwake(on) {
+  if (!on) { const w = wake; wake = null; try { await w?.release(); } catch { /* gone */ } return; }
+  if (wake || document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator)) { tel('step', 'wake:none'); return; }
+  try {
+    const w = await navigator.wakeLock.request('screen');
+    if (!pc) { w.release().catch(() => {}); return; } // the call ended while we asked
+    wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); tel('step', 'wake:on');
+  } catch (e) { tel('step', `wake:fail-${String(e?.name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 30)}`); }
+}
+document.addEventListener('visibilitychange', () => { if (pc && document.visibilityState === 'visible') keepAwake(true); });
 function showCall(on) {
+  keepAwake(on);
   $('mic').classList.toggle('end', on); $('mic').classList.toggle('ring', !on && !live.consent);
   $('mic').setAttribute('aria-label', on ? T.end : 'mic');
-  $('kbd').hidden = $('datebtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me;
+  $('kbd').hidden = $('datebtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me; $('matchbtn').hidden = on || !me || !mt.list.length;
   if (on) {
     writing(false); $('miclbl').textContent = T.end; $('say').classList.add('dots'); $('say').textContent = T.connecting; $('heard').textContent = '';
     const t0 = Date.now(); clearInterval(clock);
@@ -508,6 +531,72 @@ $('fb').onclick = async () => {
   await send(line);
 };
 
+// ---- the match card and the matches screen (Oren, #mait, 5 Dec 2026: "I have never seen a single match"; logic.mjs
+// cardOf). A card: the warm tile with the initial and "name, age · city", Yenta's line, why / what to watch, the chance,
+// and want to meet / tell me more / not for me (react yes / maybe / no, the same plumbing line as before). A match from
+// before the card shows its text in the same frame. Answered cards say what he answered instead of the buttons.
+const tapped = {}; const mt = { list: [], open: false };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function matchCard(m) {
+  const c = m.card || {};
+  const box = el('div', 'mc'); box.dir = 'auto'; box.dataset.id = m.id;
+  const tile = el('div', 'tile');
+  tile.appendChild(el('div', 'ini', (c.name || '♥').trim().charAt(0)));
+  if (c.name) tile.appendChild(el('div', 'badge', cardHead(c)));
+  if (c.invented) tile.appendChild(el('div', 'tag', T.invented));
+  box.appendChild(tile);
+  box.appendChild(el('div', 'kick', T.fromYenta));
+  if (m.card) {
+    if (c.why) box.appendChild(el('div', 'q', `״${c.why}״`));
+    if (c.watch) { // the why is the red line above; the list carries what to watch
+      const ul = el('ul'); const li = el('li'); li.appendChild(el('i', '', '△'));
+      const t = el('span'); t.appendChild(el('b', '', `${T.watch}: `)); t.appendChild(document.createTextNode(c.watch)); li.appendChild(t); ul.appendChild(li); box.appendChild(ul);
+    }
+    if (c.chance) { const ch = el('div', 'ch', `${T.chance}: ${c.chance}%`); const bar = el('div', 'bar'); const i = el('i'); i.style.width = `${c.chance}%`; bar.appendChild(i); ch.appendChild(bar); box.appendChild(ch); }
+  } else box.appendChild(el('div', 'txt', oneLang(m.text.split('\n\n☕')[0], LANG)));
+  if (m.r) box.appendChild(el('div', 'done', { yes: T.saidYes, no: T.saidNo, maybe: T.saidMaybe }[m.r]));
+  else {
+    const btns = el('div', 'btns');
+    for (const [r, cls, label] of [['yes', 'b1', T.rYes], ['maybe', 'b2', T.rMaybe], ['no', 'b3', T.rNo]]) {
+      const b = el('button', cls, label); b.type = 'button'; b.dataset.t = `match-${r}`;
+      b.onclick = async () => { const line = reactLine(m.id, r); if (!line) return; tapped[m.id] = r; draw(); if (!(await send(line))) { delete tapped[m.id]; draw(); } };
+      btns.appendChild(b);
+    }
+    box.appendChild(btns);
+  }
+  return box;
+}
+const cardKey = (m) => (m ? `${m.id}|${m.r}|${m.card ? JSON.stringify(m.card) : m.text.length}` : '');
+function drawStageCard(m) {
+  const box = $('mcard'); const k = cardKey(m);
+  if (box.dataset.k === k) return; // a snapshot that changes nothing keeps the card still
+  box.dataset.k = k; box.textContent = ''; box.hidden = !m;
+  if (m) { box.appendChild(matchCard(m)); tel('screen', 'match-card'); }
+}
+function drawMatchBtn() {
+  $('matchbtn').textContent = `💛 ${T.matches}${mt.list.length ? ` (${mt.list.length})` : ''}`;
+  $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || !mt.list.length;
+}
+function drawMatches() {
+  if (!mt.open) return;
+  const body = $('matchbody'); const k = mt.list.map(cardKey).join('/');
+  if (body.dataset.k === k) return;
+  body.dataset.k = k; body.textContent = '';
+  if (!mt.list.length) { body.appendChild(el('p', 'note', T.noMatches)); return; }
+  for (const m of mt.list) body.appendChild(matchCard(m));
+}
+function openMatches(on) {
+  if (on && !mt.open) tel('screen', 'matches');
+  mt.open = on; $('matches').hidden = !on;
+  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; $('matchbody').dataset.k = ''; drawMatches(); }
+  else if (me && $('perm').hidden && !ab.open) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; }
+  drawMatchBtn();
+}
+$('matchback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
+$('matchbtn').onclick = () => { if (pc || mt.open) return; openMatches(true); history.pushState({ yentaMatches: 1 }, ''); };
+$('matchback').onclick = () => { if (history.state?.yentaMatches) history.back(); else openMatches(false); };
+addEventListener('popstate', () => { if (mt.open) openMatches(false); });
+
 // ---- "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): the header pill sends ABOUT_ME (plumbing, never a chat
 // line) and opens a calm screen that shows the Mac's answer as text to read (built from the person's card, no model
 // call, quotes never shown). Not a bubble and not read aloud; "back" (or the phone's back) returns to the talk.
@@ -517,7 +606,7 @@ $('aboutback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
 function openAbout(on) {
   if (on && !ab.open) tel('screen', 'about');
   ab.open = on; $('about').hidden = !on;
-  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; }
+  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; $('matchbtn').hidden = true; }
   else { clearTimeout(ab.timer); ab.qid = ''; ab.late = false; $('aboutbody').dataset.k = ''; if (me && $('perm').hidden) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; } }
 }
 async function askAbout() {
