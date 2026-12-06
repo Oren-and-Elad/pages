@@ -526,3 +526,23 @@ test('WhatsApp invite: the link token, the join step, the [wa:] message and the 
   assert.equal(Y.mayWaInvite('someone@gmail.com'), false);
   for (const l of ['he', 'en']) for (const k of ['wa', 'waGo', 'waNote', 'invited', 'linkBad']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
 });
+
+test('ask your own ChatGPT: the prompt asks 8 short lines and "not known" rather than a guess; the link carries it; the paste is never shown raw', () => {
+  for (const lang of ['he', 'en']) {
+    const p = Y.gptPrompt(lang);
+    assert.equal((p.match(/^\d\. /gm) || []).length, 8);
+    assert.match(p, lang === 'he' ? /לא ידוע/ : /not known/);
+    assert.ok(Y.gptUrl(p).startsWith('https://chatgpt.com/?q='));
+    assert.equal(decodeURIComponent(Y.gptUrl(p).slice('https://chatgpt.com/?q='.length)), p);
+  }
+  assert.equal(Y.gptLine('  short '), '');
+  assert.equal(Y.gptLine('1. values: honesty and family'), 'chatgpt:1. values: honesty and family');
+  assert.ok(Y.gptLine('x'.repeat(5000)).length <= Y.TEXT_MAX);
+  const { items } = talk([{ id: 'a', fromUid: 'u', text: 'chatgpt:1. values: honesty and family', createdAt: 1 }, { id: 'b', askerUid: 'u', text: 'למדתי', questionId: 'a', createdAt: 2 }], 'u');
+  assert.equal(items[0].text, Y.GPT_SHOWN); assert.equal(items[0].gpt, true);
+  assert.equal(Y.gptOffer({ items }), false); // already pasted: the stage stops offering it
+  assert.equal(Y.gptOffer({ items: [{ me: false, text: 'hi' }] }), true);
+  assert.equal(Y.gptOffer({ items: [{ me: false, text: 'hi' }], consent: true }), false);
+  assert.equal(Y.gptOffer({ items: [{ me: false, text: 'hi' }], call: true }), false);
+  assert.equal(Y.gptOffer({ items: [] }), false); // before the opening
+});
