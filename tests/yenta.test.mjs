@@ -546,3 +546,9 @@ test('ask your own ChatGPT: the prompt asks 8 short lines and "not known" rather
   assert.equal(Y.gptOffer({ items: [{ me: false, text: 'hi' }], call: true }), false);
   assert.equal(Y.gptOffer({ items: [] }), false); // before the opening
 });
+
+test('ask your own ChatGPT: once the raw paste is deleted, her answer\'s mark still stops the offer, and is never shown', () => {
+  const { items } = talk([{ id: 'b', askerUid: 'u', text: 'למדתי ממנו.\nאיך זה מסתדר? [gpt:done]', questionId: 'a', createdAt: 2 }], 'u');
+  assert.equal(items[0].text, 'למדתי ממנו.\nאיך זה מסתדר?');
+  assert.equal(Y.gptOffer({ items }), false);
+});
