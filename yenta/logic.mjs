@@ -17,7 +17,25 @@ export function access({ director = false, guest = null, room = null, nowMs = Da
 }
 
 // joinWanted — the open sign-up link (?join=1); JOIN_WAIT_MS — how long the page waits for the Mac to let the person in.
-export const joinWanted = (search) => /(^\?|&)join=1(&|$)/.test(String(search || ''));
+export const joinWanted = (search) => /(^\?|&)join=1(&|$)/.test(String(search || '')) || !!inviteToken(search);
+// ---- a personal invite from a user's own WhatsApp (Oren, #mait, 6 Dec 2026; the Mac's wainvite-logic.mjs). The link is
+// this page with ?i=<token>: 128 random bits, one use, 14 days, nothing personal in it. A signed-in account that is not
+// invited writes the step `join:<token>`; the Mac checks the token and lets the person in (proto/join.mjs).
+export const inviteToken = (search) => (/(?:^\?|&)i=([A-Za-z0-9_-]{22})(?:&|$)/.exec(String(search || '')) || [])[1] || '';
+export const joinDetail = (search) => (inviteToken(search) ? `join:${inviteToken(search)}` : 'join');
+// WA_START — the 'invite on WhatsApp' button (plumbing, never shown). Yenta asks who, writes ONE message in the user's own
+// voice and answers it with `[wa:<base64url of the full text, link included>]`: the page draws the message and a big
+// WhatsApp button that opens the user's OWN WhatsApp with it (wa.me), so the company sends nothing.
+export const WA_START = '__wa_invite__';
+const WA_MARK = /\s*\[wa:([A-Za-z0-9_-]{8,4000})\]/;
+export function waOf(text) {
+  const m = WA_MARK.exec(String(text || '')); if (!m) return '';
+  try { return new TextDecoder().decode(b64urlBytes(m[1])).slice(0, 1500); } catch { return ''; }
+}
+export const stripWa = (text) => String(text || '').replace(WA_MARK, '');
+export const waUrl = (t) => `https://wa.me/?text=${encodeURIComponent(String(t || ''))}`;
+// mayWaInvite — who sees the button: a director, or our own password test login (tools/guests.mjs login)
+export const mayWaInvite = (email) => isDirectorEmail(email) || /@trial\.cleopatra\.global$/i.test(String(email || ''));
 export const JOIN_WAIT_MS = 90000;
 
 // message — the one doc a message becomes (firestore.rules: a guest's carries `guest: true`); createdAt is added by the page.
@@ -42,6 +60,7 @@ export function talk(rows, uid) {
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
+    if (!me && waOf(x.text)) { x.wa = waOf(x.text); x.text = stripWa(x.text).trim(); }
     if (!me && nomOf(x.text)) { x.nom = nomOf(x.text); x.text = stripNom(x.text).trim(); }
     if (!me && matchOf(x.text)) { x.match = matchOf(x.text); x.card = cardOf(x.text); x.text = x.text.replace(CARD_MARK, '').replace(MATCH_MARK, '').trim(); }
     out.push(x);
@@ -80,7 +99,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE || r.text === WA_START)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // ---- the reaction to a match (Oren, #mait, 5 Dec 2026): the Mac ends every match message with `[match:<id>]`; the page
 // strips it and, while that match is Yenta's last line, draws three buttons. A tap sends `react:<id>:yes|no|maybe`
 // (plumbing, never shown); the Mac keeps the tap's words in the talk and, after a no or a maybe, asks one short question.
@@ -318,13 +337,13 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
-    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
+    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', wa: 'להזמין מישהו בוואטסאפ', waGo: 'שליחה בוואטסאפ', waNote: 'נשלח מהוואטסאפ שלך. הקישור אישי, לשימוש אחד, ל-14 יום.', invited: 'הוזמנת לינטה 💌', linkBad: 'הקישור הזה כבר נוצל או שפג תוקפו. אפשר לבקש ממי ששלח קישור חדש.', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
     matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
     about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbTalk: 'בואי נדבר על זה', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
-    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
+    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', wa: 'Invite someone on WhatsApp', waGo: 'Send on WhatsApp', waNote: 'Sent from your own WhatsApp. The link is personal, one use, 14 days.', invited: "You're invited to Yenta 💌", linkBad: 'This link was already used or has expired. Ask whoever sent it for a new one.', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
     matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
     about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbTalk: "Let's talk about it", back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
