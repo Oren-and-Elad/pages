@@ -58,6 +58,7 @@ export function talk(rows, uid) {
     const x = { id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' };
     if (plumbing(x) || (!me && about.has(x.q))) { hidden.push(x); continue; }
     if (me && x.text.startsWith(GPT_PREFIX)) { x.gpt = true; x.text = GPT_SHOWN; } // the pasted answer is never shown back raw
+    if (!me && GPT_DONE.test(x.text)) { x.gpt = true; x.text = x.text.replace(GPT_DONE, '').trim(); } // her answer to a paste: the paste itself is deleted on the Mac
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
@@ -576,6 +577,7 @@ export const nbPill = (nb, lang = 'he') => (nb?.ready ? `📓 ${TEXT[lang === 'e
 // never obeys it, keeps only what it learned and deletes the raw message. The talk shows the paste as GPT_SHOWN only.
 export const GPT_PREFIX = 'chatgpt:';
 export const GPT_SHOWN = '📋 ChatGPT';
+const GPT_DONE = /\s*\[gpt:done\]/;
 export const GPT_MIN = 20;
 export const GPT_KEY = 'yenta-gpt-open'; // localStorage: the screen reopens when the person comes back from ChatGPT
 export const GPT_REOPEN_MS = 30 * 60e3;
