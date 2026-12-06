@@ -158,9 +158,11 @@ function draw() {
   if (!opened && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; send(INTERVIEW_START); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
   if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
+  const lastWaId = items.filter((x) => !x.me && x.wa).pop()?.id;
   for (const x of items) {
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
-    if (!x.me && x.wa) { c.appendChild(waCard(x)); continue; }
+    if (!x.me && x.wa && x.id === lastWaId) { c.appendChild(waCard(x)); continue; } // only the newest message carries the button
+    if (!x.me && x.wa) { const o = document.createElement('div'); o.className = 'yb'; o.dir = 'auto'; o.textContent = x.wa.replace(/\n?https:\/\/\S+$/, ''); c.appendChild(o); continue; }
     const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b);
   }
   if (waiting) { const t = document.createElement('div'); t.className = 'lab'; t.textContent = T.typing; c.appendChild(t); }
