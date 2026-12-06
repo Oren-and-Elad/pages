@@ -42,6 +42,7 @@ export function talk(rows, uid) {
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
+    if (!me && nomOf(x.text)) { x.nom = nomOf(x.text); x.text = stripNom(x.text).trim(); }
     if (!me && matchOf(x.text)) { x.match = matchOf(x.text); x.card = cardOf(x.text); x.text = x.text.replace(CARD_MARK, '').replace(MATCH_MARK, '').trim(); }
     out.push(x);
   }
@@ -64,12 +65,22 @@ export const INTERVIEW_START = '🎙️ ראיון קולי · Voice interview';
 // DATE_START — the 'I have a date' button's line (Oren, #mait, 5 Dec 2026): Yenta prepares the person for a date from any
 // source and asks how it went the morning after. Exactly the line the Mac's date-logic.mjs DATE_START expects.
 export const DATE_START = '📅 יש לי דייט · I have a date';
+// NOMINATE — the 'recommend a friend' button (Oren, card in #mait, 6 Dec 2026; the Mac's nominate-logic.mjs): Yenta asks the
+// friend's first name, email and a few lines, writes a DRAFT only the friend sees, and the invite goes out only after a
+// founder's tap. The nominee's first screen carries `[nom:<id>]`: the page strips it and draws approve / fix / delete,
+// each a `nom:<choice>` line (plumbing, never shown).
+export const NOMINATE = '__nominate__';
+const NOM_MARK = /\s*\[nom:(n[0-9a-f]{16})\]/;
+export const nomOf = (text) => (NOM_MARK.exec(String(text || '')) || [])[1] || '';
+export const stripNom = (text) => String(text || '').replace(NOM_MARK, '');
+export const NOM_CHOICES = ['approve', 'fix', 'delete'];
+export const nomLine = (c) => (NOM_CHOICES.includes(c) ? `nom:${c}` : null);
 const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 // callKey — the one-use key in an answer, or ''.
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // ---- the reaction to a match (Oren, #mait, 5 Dec 2026): the Mac ends every match message with `[match:<id>]`; the page
 // strips it and, while that match is Yenta's last line, draws three buttons. A tap sends `react:<id>:yes|no|maybe`
 // (plumbing, never shown); the Mac keeps the tap's words in the talk and, after a no or a maybe, asks one short question.
@@ -307,13 +318,13 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
-    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט',
+    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
     matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
     about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbTalk: 'בואי נדבר על זה', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
-    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date',
+    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
     matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
     about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbTalk: "Let's talk about it", back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
