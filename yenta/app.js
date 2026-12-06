@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -179,6 +179,8 @@ function draw() {
   const nomId = !waiting && !pc ? (items.filter((x) => !x.me).pop()?.nom || '') : ''; // a nominee's first screen: the friend's words, three choices
   $('nom').hidden = !nomId;
   $('friendbtn').hidden = live.consent || !!pc || !!nomId;
+  $('gptbtn').hidden = !!nomId || !gptOffer({ items, consent: live.consent, call: !!pc });
+  gptCome();
   $('wabtn').hidden = live.consent || !!pc || !!nomId || !mayWaInvite(me.user.email);
   const lastWa = !waiting && !pc ? items.filter((x) => !x.me).pop() : null; // the newest message Yenta wrote stays on the stage with its button
   $('wastage').hidden = !lastWa?.wa; $('wastage').textContent = ''; if (lastWa?.wa) $('wastage').appendChild(waCard(lastWa));
@@ -238,7 +240,7 @@ function showCall(on) {
   keepAwake(on);
   $('mic').classList.toggle('end', on); $('mic').classList.toggle('ring', !on && !live.consent);
   $('mic').setAttribute('aria-label', on ? T.end : 'mic');
-  $('kbd').hidden = $('datebtn').hidden = $('friendbtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me; $('matchbtn').hidden = on || !me || !mt.list.length;
+  $('kbd').hidden = $('datebtn').hidden = $('friendbtn').hidden = on; if (on) $('gptbtn').hidden = true; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me; $('matchbtn').hidden = on || !me || !mt.list.length;
   if (on) {
     writing(false); $('miclbl').textContent = T.end; $('say').classList.add('dots'); $('say').textContent = T.connecting; $('heard').textContent = '';
     const t0 = Date.now(); clearInterval(clock);
@@ -606,7 +608,7 @@ function drawStageCard(m) {
 function drawMatchBtn() {
   // the header is narrow on a phone: the pill is the heart and the count; its name is for screen readers
   $('matchbtn').textContent = `💛 ${mt.list.length}`; $('matchbtn').setAttribute('aria-label', T.matches);
-  $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || nb.open || !mt.list.length;
+  $('matchbtn').hidden = !me || !!pc || mt.open || ab.open || nb.open || gp.open || !mt.list.length;
 }
 function drawMatches() {
   if (!mt.open) return;
@@ -699,7 +701,7 @@ function drawNb(items, waiting) {
   if (nb.asking && got && got.q === nb.asking) { nb.asking = ''; clearTimeout(nb.timer); }
   if (notebookDue({ loaded: loaded.a && loaded.b, items, nb: nb.cur, opened: nb.opened, asking: !!nb.asking, call: !!pc, waiting, lastAsk: nb.lastAsk })) askNb();
   const b = $('nbbtn'); const c = nb.cur;
-  b.hidden = !c || nb.open;
+  b.hidden = !c || nb.open || gp.open;
   if (!c) return;
   b.textContent = nbPill(c, LANG);
   b.style.setProperty('--nb', `${Math.round((100 * c.pages) / c.of)}%`);
@@ -730,6 +732,54 @@ $('nbbtn').onclick = () => { if (pc || nb.open || !$('perm').hidden) return; ope
 $('nbback').onclick = () => { if (history.state?.yentaNb) history.back(); else openNb(false); };
 $('nbtalk').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); $('mic').onclick(); };
 addEventListener('popstate', () => { if (nb.open) openNb(false); });
+
+// ---- "Ask your own ChatGPT about me" (Oren, #mait, 7 Dec 2026; logic.mjs gptPrompt, the Mac's gpt-logic.mjs). No login:
+// step 1 opens the person's OWN ChatGPT (app or site) with the question in it; step 2, back here, is ONE big button that
+// reads the clipboard on the tap (navigator.clipboard.readText) and sends it; where the phone refuses, a paste box.
+// The consent line sits above both steps. Coming back from ChatGPT, the screen is still (or again) open.
+const gp = { open: false };
+$('gface').innerHTML = yentaSvg('proud');
+$('gptback').textContent = `${LANG === 'he' ? '→' : '←'} ${T.back}`;
+$('gptpaste').textContent = `📋 ${T.gptPaste}`;
+$('gptopen').href = gptUrl(gptPrompt(LANG));
+function openGpt(on) {
+  if (on && !gp.open) tel('screen', 'chatgpt');
+  if (on && (ab.open || mt.open || nb.open)) { openAbout(false); openMatches(false); openNb(false); }
+  gp.open = on; $('gpt').hidden = !on;
+  if (on) { $('app').hidden = true; $('aboutbtn').hidden = true; $('matchbtn').hidden = true; $('nbbtn').hidden = true; $('gptmsg').textContent = ''; }
+  else if (me && $('perm').hidden) { $('app').hidden = false; $('aboutbtn').hidden = !!pc; $('nbbtn').hidden = !nb.cur; drawMatchBtn(); }
+}
+function gptGo() { if (pc || gp.open || !me) return; openGpt(true); history.pushState({ yentaGpt: 1 }, ''); }
+$('gptbtn').onclick = gptGo;
+$('nbgpt').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); setTimeout(gptGo, 50); };
+$('gptback').onclick = () => { try { localStorage.removeItem(GPT_KEY); } catch { /* private mode */ } if (history.state?.yentaGpt) history.back(); else openGpt(false); };
+addEventListener('popstate', () => { if (gp.open) openGpt(false); });
+$('gptopen').addEventListener('click', () => { try { localStorage.setItem(GPT_KEY, String(Date.now())); } catch { /* private mode */ } });
+$('gptcopy').onclick = async () => { try { await navigator.clipboard.writeText(gptPrompt(LANG)); $('gptmsg').textContent = T.gptCopied; tel('step', 'gpt:copied'); } catch { $('gptmsg').textContent = ''; tel('step', 'gpt:copy-refused'); } };
+async function gptSend(t) {
+  const line = gptLine(t);
+  if (!line) { $('gptmsg').textContent = T.gptShort; tel('step', 'gpt:short'); return; }
+  writing(false);
+  if (!(await send(line))) return;
+  try { localStorage.removeItem(GPT_KEY); } catch { /* private mode */ }
+  $('gpttext').value = ''; $('gptbox').hidden = true;
+  tel('step', 'gpt:sent');
+  if (history.state?.yentaGpt) history.back(); else openGpt(false);
+}
+$('gptpaste').onclick = async () => {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); tel('step', 'gpt:read'); } catch (e) { tel('step', `gpt:read-${String(e?.name || 'Error').replace(/[^A-Za-z]/g, '').slice(0, 30)}`); }
+  if (t && t.trim().length >= 20) return gptSend(t);
+  $('gptbox').hidden = false; $('gptmsg').textContent = t ? T.gptShort : T.gptBox; $('gpttext').focus();
+};
+$('gptsend').onclick = () => gptSend($('gpttext').value);
+// gptCome — back from ChatGPT (the page reloaded, or the installed app was reopened): the screen opens by itself
+function gptCome() {
+  let at = 0; try { at = Number(localStorage.getItem(GPT_KEY)) || 0; } catch { /* private mode */ }
+  if (!at || gp.open || pc || !me || !$('perm').hidden || live.consent) return;
+  if (Date.now() - at > GPT_REOPEN_MS) { try { localStorage.removeItem(GPT_KEY); } catch { /* */ } return; }
+  gptGo();
+}
 
 // ---- Telemetry (Oren, #mait, 3 Dec 2026): every screen, tap, permission answer, call and error, per signed-in tester,
 // into its own write-only store (cleo2 #1754, rules: own uid only). Fire and forget: a refused or failed write never

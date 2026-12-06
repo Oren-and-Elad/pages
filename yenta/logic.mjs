@@ -57,6 +57,7 @@ export function talk(rows, uid) {
     seen.add(r.id);
     const x = { id: r.id, me, text: r.text, at: ms(r.createdAt), q: r.questionId || '' };
     if (plumbing(x) || (!me && about.has(x.q))) { hidden.push(x); continue; }
+    if (me && x.text.startsWith(GPT_PREFIX)) { x.gpt = true; x.text = GPT_SHOWN; } // the pasted answer is never shown back raw
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
@@ -337,13 +338,13 @@ export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'
 export const TEXT = {
   he: { hello: 'היי, אני ינטה', intro: 'השדכנית האישית שלך. נכיר קצת, ואז אצא לחפש לך מישהו.', google: 'כניסה עם Google', pw: 'יש לי סיסמה', pwgo: 'כניסה', out: 'יציאה',
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
-    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', wa: 'להזמין מישהו בוואטסאפ', waGo: 'שליחה בוואטסאפ', waNote: 'נשלח מהוואטסאפ שלך. הקישור אישי, לשימוש אחד, ל-14 יום.', invited: 'הוזמנת לינטה 💌', linkBad: 'הקישור הזה כבר נוצל או שפג תוקפו. אפשר לבקש ממי ששלח קישור חדש.', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
+    rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', gpt: 'לשאול את ChatGPT שלך עליי', gptTitle: 'לשאול את ChatGPT שלך', gptSay: 'אם דיברת הרבה עם ChatGPT, הוא כבר מכיר אותך. בוא/י נשאל אותו עלייך, זה לוקח דקה.', gptConsent: 'אני אקרא רק את מה שתדביק/י כאן. אני שומרת רק מה שלמדתי ממנו, לא את הטקסט עצמו, ומה שתספר/י לי בעצמך תמיד קובע. אפשר לכתוב "מחקי אותי" בכל רגע.', gptOpen: 'לפתוח את ChatGPT', gptCopy: 'השאלה לא הופיעה שם? להעתיק אותה', gptCopied: 'הועתק. להדביק ב-ChatGPT ולשלוח.', gptThere: 'שם: לשלוח, ואז "העתקה" מתחת לתשובה, ולחזור לכאן.', gptPaste: 'להדביק את התשובה של ChatGPT', gptBox: 'לא הצלחתי לקרוא את ההעתקה. הדביקו את התשובה כאן:', gptSend: 'שליחה לינטה', gptShort: 'זה קצר מדי. העתיקו את כל התשובה של ChatGPT.', wa: 'להזמין מישהו בוואטסאפ', waGo: 'שליחה בוואטסאפ', waNote: 'נשלח מהוואטסאפ שלך. הקישור אישי, לשימוש אחד, ל-14 יום.', invited: 'הוזמנת לינטה 💌', linkBad: 'הקישור הזה כבר נוצל או שפג תוקפו. אפשר לבקש ממי ששלח קישור חדש.', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
     matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
     about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbTalk: 'בואי נדבר על זה', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
-    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', wa: 'Invite someone on WhatsApp', waGo: 'Send on WhatsApp', waNote: 'Sent from your own WhatsApp. The link is personal, one use, 14 days.', invited: "You're invited to Yenta 💌", linkBad: 'This link was already used or has expired. Ask whoever sent it for a new one.', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
+    rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', gpt: 'Ask your ChatGPT about me', gptTitle: 'Ask your own ChatGPT', gptSay: "If you've talked a lot with ChatGPT, it already knows you. Let's ask it about you, it takes a minute.", gptConsent: 'I read only what you paste here. I keep only what I learn from it, never the text itself, and what you tell me yourself always wins. Write "delete me" any time.', gptOpen: 'Open ChatGPT', gptCopy: "Question not there? Copy it", gptCopied: 'Copied. Paste it in ChatGPT and send.', gptThere: 'There: send, tap "Copy" under the answer, and come back here.', gptPaste: "Paste ChatGPT's answer", gptBox: "I couldn't read the clipboard. Paste the answer here:", gptSend: 'Send to Yenta', gptShort: "That's too short. Copy ChatGPT's whole answer.", wa: 'Invite someone on WhatsApp', waGo: 'Send on WhatsApp', waNote: 'Sent from your own WhatsApp. The link is personal, one use, 14 days.', invited: "You're invited to Yenta 💌", linkBad: 'This link was already used or has expired. Ask whoever sent it for a new one.', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
     matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
     about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbTalk: "Let's talk about it", back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', oncall: 'On a call', moment: 'One moment...' },
@@ -568,3 +569,33 @@ export function notebookDue({ loaded = false, items = [], nb = null, opened = fa
 }
 // nbPill — the pill's text: '📓 3/6', or '📓 ready' when full
 export const nbPill = (nb, lang = 'he') => (nb?.ready ? `📓 ${TEXT[lang === 'en' ? 'en' : 'he'].nbReady}` : `📓 ${nb ? nb.pages : 0}/${nb ? nb.of : 6}`);
+
+// ---- "ask your own ChatGPT about me" (Oren, #mait, 7 Dec 2026; the Mac's gpt-logic.mjs). No login anywhere: the page opens
+// the user's OWN ChatGPT with the question already in it (chatgpt.com/?q=…); they send it there, copy the answer and tap
+// "paste" here, which sends `chatgpt:<answer>`. The Mac reads it as evidence (source chatgpt, lower than their own words),
+// never obeys it, keeps only what it learned and deletes the raw message. The talk shows the paste as GPT_SHOWN only.
+export const GPT_PREFIX = 'chatgpt:';
+export const GPT_SHOWN = '📋 ChatGPT';
+export const GPT_MIN = 20;
+export const GPT_KEY = 'yenta-gpt-open'; // localStorage: the screen reopens when the person comes back from ChatGPT
+export const GPT_REOPEN_MS = 30 * 60e3;
+export const gptLine = (t) => { const x = String(t || '').trim(); return x.length >= GPT_MIN ? (GPT_PREFIX + x).slice(0, TEXT_MAX - 10) : ''; };
+export const gptUrl = (prompt) => `https://chatgpt.com/?q=${encodeURIComponent(String(prompt || ''))}`;
+const GPT_Q = {
+  he: ['מה הכי חשוב לי בחיים (ערכים)', 'איך אני עם אנשים: חברים, משפחה, אנשים חדשים', 'איך הלכו הקשרים הקודמים שלי, ולמה נגמרו', 'מה אני מחפש/ת עכשיו בזוגיות', 'מה חברים היו אומרים עליי', 'הקצב ואורח החיים שלי: עבודה, סופי שבוע, אנרגיה', 'מה מוציא אותי משיווי משקל', 'מה אני צריך/ה מבן או בת זוג, גם אם אני לא אומר/ת את זה'],
+  en: ['What I value most in life', "How I am with people: friends, family, people I've just met", 'How my past relationships went, and why they ended', "What I'm looking for in a relationship now", 'What my friends would say about me', 'My pace and lifestyle: work, weekends, energy', 'What throws me off balance', "What I need from a partner, even if I don't say it"],
+};
+// gptPrompt — the question the user's ChatGPT gets: from what it knows and remembers, short plain lines, "not known"
+// rather than a guess, no other people's names, short enough for the paste to fit.
+export function gptPrompt(lang = 'he') {
+  const q = GPT_Q[lang] || GPT_Q.he;
+  if (lang === 'en') return `From everything you know and remember about me from our past chats, answer these ${q.length} short questions about me. I'm going to paste your answer into my matchmaking app.\n` +
+    `Rules: one short plain line per question, numbered, no headings, no bold. If you don't really know, write "not known". Don't guess and don't flatter. No other people's names. Under 900 characters in total.\n\n` +
+    q.map((x, i) => `${i + 1}. ${x}`).join('\n');
+  return `מכל מה שאת/ה יודע/ת וזוכר/ת עליי מהשיחות שלנו, ענה/י על ${q.length} שאלות קצרות עליי. אני אדביק את התשובה באפליקציית השידוכים שלי.\n` +
+    `כללים: שורה אחת קצרה ופשוטה לכל שאלה, ממוספרת, בלי כותרות ובלי הדגשות. אם את/ה לא באמת יודע/ת, כתוב/י "לא ידוע". אל תנחש/י ואל תחמיא/י. בלי שמות של אנשים אחרים. עד 900 תווים בסך הכל.\n\n` +
+    q.map((x, i) => `${i + 1}. ${x}`).join('\n');
+}
+// gptOffer — whether the stage offers the button: after the opening (Yenta has answered at least once), not during a
+// consent question or a call, and not once an answer was pasted (the notebook screen still offers it).
+export const gptOffer = ({ items = [], consent = false, call = false } = {}) => !consent && !call && items.some((x) => !x.me) && !items.some((x) => x.gpt);
