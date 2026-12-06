@@ -155,7 +155,8 @@ function draw() {
   // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
   // Yenta's face with the big mic (voice first); the written talk is one tap away ("write instead").
-  if (!opened && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; send(INTERVIEW_START); }
+  // only once the send can go: a draw while another line still waits (push-tel, notebook) used to mark it opened and never send
+  if (!opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
   if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
   const lastWaId = items.filter((x) => !x.me && x.wa).pop()?.id;
