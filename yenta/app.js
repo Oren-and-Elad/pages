@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -67,6 +67,8 @@ function stopMeter() { try { meter?.ctx.close(); } catch { /* closed */ } meter 
 // voice first: the big mic is the one action; "write instead" opens the same talk as text
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); $('stage').scrollTop = $('stage').scrollHeight; } };
 $('kbd').onclick = () => writing(true);
+$('friendbtn').onclick = () => send(NOMINATE); // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
+for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
 $('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
 $('tovoice').onclick = () => writing(false);
 
@@ -155,6 +157,9 @@ function draw() {
   drawStageCard(live.consent ? null : stageMatch(items, reacted)); drawMatchBtn(); drawMatches();
   $('mic').hidden = $('miclbl').hidden = live.consent;
   $('datebtn').hidden = live.consent || !!pc;
+  const nomId = !waiting && !pc ? (items.filter((x) => !x.me).pop()?.nom || '') : ''; // a nominee's first screen: the friend's words, three choices
+  $('nom').hidden = !nomId;
+  $('friendbtn').hidden = live.consent || !!pc || !!nomId;
   if (!pc) {
     const lastY = items.filter((x) => !x.me).pop();
     // a match is read on its card below, not twice: the bubble says only that she found someone (5 Dec 2026)
@@ -211,7 +216,7 @@ function showCall(on) {
   keepAwake(on);
   $('mic').classList.toggle('end', on); $('mic').classList.toggle('ring', !on && !live.consent);
   $('mic').setAttribute('aria-label', on ? T.end : 'mic');
-  $('kbd').hidden = $('datebtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me; $('matchbtn').hidden = on || !me || !mt.list.length;
+  $('kbd').hidden = $('datebtn').hidden = $('friendbtn').hidden = on; $('callinfo').hidden = !on; $('aboutbtn').hidden = on || !me; $('matchbtn').hidden = on || !me || !mt.list.length;
   if (on) {
     writing(false); $('miclbl').textContent = T.end; $('say').classList.add('dots'); $('say').textContent = T.connecting; $('heard').textContent = '';
     const t0 = Date.now(); clearInterval(clock);

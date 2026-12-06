@@ -380,7 +380,6 @@ test('reaction to a match: the mark is stripped, three buttons only while the ma
 });
 
 test('"I have a date" (Oren, #mait, 5 Dec 2026): the button sends the exact line the Mac expects, labelled in both languages, and the page draws it', async () => {
-  const Y = await import('../yenta/logic.mjs');
   const fs = await import('node:fs');
   assert.equal(Y.DATE_START, '📅 יש לי דייט · I have a date'); // = proto/date-logic.mjs DATE_START
   assert.equal(Y.TEXT.he.date, 'יש לי דייט');
@@ -484,4 +483,21 @@ test('notebook: asked once on open and after each newer answer of Yenta, never d
   assert.equal(notebookDue({ ...base, opened: true, items: [], nb: null }), false, 'an empty talk has nothing new');
   for (const k of ['asking', 'call', 'waiting']) assert.equal(notebookDue({ ...base, [k]: true }), false, k);
   assert.equal(notebookDue({ ...base, lastAsk: base.now - NB_GAP_MS + 1 }), false, 'spaced');
+});
+
+// ---- a friend recommends a friend (Oren, card in #mait, 6 Dec 2026) ----
+test('recommend a friend: the button line and the choices are plumbing; the nominee mark is stripped and kept', async () => {
+  assert.equal(Y.NOMINATE, '__nominate__');
+  assert.equal(Y.nomLine('approve'), 'nom:approve'); assert.equal(Y.nomLine('fix'), 'nom:fix'); assert.equal(Y.nomLine('delete'), 'nom:delete'); assert.equal(Y.nomLine('x'), null);
+  const at = (s) => ({ toMillis: () => Date.parse(s) });
+  const rows = [
+    { id: 'a', fromUid: 'U', text: Y.NOMINATE, createdAt: at('2026-12-06T01:00:00Z') },
+    { id: 'b', askerUid: 'U', text: 'היי נועה! אורן המליץ/ה עלייך\n• מורה ליוגה (בטוח/ה)\nA friend recommended you. [nom:n0123456789abcdef]', createdAt: at('2026-12-06T01:00:05Z'), questionId: 'a' },
+    { id: 'c', fromUid: 'U', text: 'nom:fix', createdAt: at('2026-12-06T01:00:09Z') },
+  ];
+  const { items } = Y.talk(rows, 'U');
+  assert.deepEqual(items.map((x) => x.id), ['b'], 'the button line and the tap are never shown');
+  assert.equal(items[0].nom, 'n0123456789abcdef');
+  assert.ok(!items[0].text.includes('[nom:'));
+  for (const l of ['he', 'en']) for (const k of ['friend', 'nApprove', 'nFix', 'nDelete']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
 });
