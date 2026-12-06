@@ -501,3 +501,28 @@ test('recommend a friend: the button line and the choices are plumbing; the nomi
   assert.ok(!items[0].text.includes('[nom:'));
   for (const l of ['he', 'en']) for (const k of ['friend', 'nApprove', 'nFix', 'nDelete']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
 });
+
+test('WhatsApp invite: the link token, the join step, the [wa:] message and the button road', () => {
+  const tok = 'Ab_cd-EF0123456789abcd';
+  assert.equal(Y.inviteToken(`?i=${tok}`), tok);
+  assert.equal(Y.inviteToken('?i=short'), '');
+  assert.equal(Y.joinWanted(`?lang=en&i=${tok}`), true);
+  assert.equal(Y.joinDetail(`?i=${tok}`), `join:${tok}`);
+  assert.equal(Y.joinDetail('?join=1'), 'join');
+  const full = `חנוכה שמח אסתר! תנסי 😄\nhttps://oren-and-elad.github.io/pages/yenta/?i=${tok}`;
+  const b64 = Buffer.from(full, 'utf8').toString('base64url');
+  const rows = [
+    { id: 'a', fromUid: 'u', text: Y.WA_START, createdAt: { seconds: 1 } },
+    { id: 'b', askerUid: 'u', questionId: 'a', text: `חנוכה שמח אסתר! תנסי 😄\n\nלשלוח כמו שזה? [wa:${b64}]`, createdAt: { seconds: 2 } },
+  ];
+  const { items } = talk(rows, 'u');
+  assert.deepEqual(items.map((x) => x.id), ['b'], 'the button line is never shown');
+  assert.equal(items[0].wa, full);
+  assert.ok(!items[0].text.includes('[wa:'));
+  assert.ok(Y.waUrl(full).startsWith('https://wa.me/?text=%D7%97'));
+  assert.ok(decodeURIComponent(Y.waUrl(full).split('text=')[1]).endsWith(`?i=${tok}`));
+  assert.equal(Y.mayWaInvite('oren001@gmail.com'), true);
+  assert.equal(Y.mayWaInvite('yenta-2@trial.cleopatra.global'), true);
+  assert.equal(Y.mayWaInvite('someone@gmail.com'), false);
+  for (const l of ['he', 'en']) for (const k of ['wa', 'waGo', 'waNote', 'invited', 'linkBad']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
+});

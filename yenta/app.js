@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -22,6 +22,7 @@ const LANG = pickLang(location.search, navigator.language);
 const T = TEXT[LANG];
 if (LANG === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
+document.querySelector('#in .invited').hidden = !inviteToken(location.search); // a personal invite link: say so before sign-in
 $('q').placeholder = T.placeholder;
 $('face0').innerHTML = yentaSvg('wink');
 $('face').innerHTML = yentaSvg('smile');
@@ -67,7 +68,8 @@ function stopMeter() { try { meter?.ctx.close(); } catch { /* closed */ } meter 
 // voice first: the big mic is the one action; "write instead" opens the same talk as text
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); $('stage').scrollTop = $('stage').scrollHeight; } };
 $('kbd').onclick = () => writing(true);
-$('friendbtn').onclick = () => send(NOMINATE); // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
+$('friendbtn').onclick = () => send(NOMINATE);
+$('wabtn').onclick = () => { writing(true); send(WA_START); }; // 'invite on WhatsApp' (6 Dec 2026): Yenta asks who, writes one message in your voice // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
 for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
 $('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
 $('tovoice').onclick = () => writing(false);
@@ -120,16 +122,29 @@ onAuthStateChanged(auth, async (user) => {
 // own guest doc (which it may read) and reloads into the app; if none comes, sign-up is closed or full.
 async function askToJoin(user) {
   say('מכניסה אותך לינטה, רגע... · Letting you in, one moment...'); $('out').hidden = false;
-  const d = telDoc({ id: crypto.randomUUID(), at: new Date(), uid: user.uid, session: telSession, event: 'step', detail: 'join', ms: null, ok: null, dev: devOf(DEV) });
+  const d = telDoc({ id: crypto.randomUUID(), at: new Date(), uid: user.uid, session: telSession, event: 'step', detail: joinDetail(location.search), ms: null, ok: null, dev: devOf(DEV) });
   try { if (!d) throw new Error('bad'); await setDoc(doc(db, TEL_STORE, d.id), d); } catch { say('ההצטרפות לא הצליחה. נסו שוב בעוד רגע. · Joining failed, try again in a moment.'); return; }
   const until = Date.now() + JOIN_WAIT_MS;
   while (Date.now() < until && auth.currentUser?.uid === user.uid) {
     await new Promise((r) => setTimeout(r, 3000));
     try { if ((await getDoc(doc(db, 'elad-oren-guests', user.email.toLowerCase()))).exists()) { location.replace(location.pathname); return; } } catch { /* not yet readable */ }
   }
-  if (auth.currentUser?.uid === user.uid) say('ההרשמה סגורה כרגע או שהמקומות נגמרו. תודה שבאת! · Sign-up is closed or full right now. Thank you for coming!');
+  if (auth.currentUser?.uid === user.uid) say(inviteToken(location.search) ? `${TEXT.he.linkBad} · ${TEXT.en.linkBad}` : 'ההרשמה סגורה כרגע או שהמקומות נגמרו. תודה שבאת! · Sign-up is closed or full right now. Thank you for coming!');
 }
 
+// waCard — Yenta's invite message as the person will send it, and the big WhatsApp button that opens their OWN WhatsApp
+// with it (wa.me). The text above the button is exactly what goes, link included at the end by the Mac.
+function waCard(x) {
+  const box = document.createElement('div'); box.className = 'wacard';
+  const msg = document.createElement('div'); msg.className = 'wamsg'; msg.dir = 'auto'; msg.textContent = x.wa.replace(/\n?https:\/\/\S+$/, '');
+  const go = document.createElement('a'); go.className = 'wago'; go.href = waUrl(x.wa); go.target = '_blank'; go.rel = 'noopener';
+  go.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2Z"/></svg> ';
+  go.append(T.waGo);
+  go.addEventListener('click', () => tel('tap', 'wago'));
+  const note = document.createElement('div'); note.className = 'wanote'; note.textContent = T.waNote;
+  const hint = document.createElement('div'); hint.className = 'wahint'; hint.dir = 'auto'; hint.textContent = oneLang(x.text.split('\n\n').slice(1).join('\n\n'), LANG);
+  box.append(msg, go, note, hint); return box;
+}
 function draw() {
   const { items, waiting, reacted: r0 } = talk([...rows.a, ...rows.b], me.user.uid);
   const reacted = { ...tapped, ...r0 }; // a tap shows at once, before its line comes back
@@ -145,6 +160,7 @@ function draw() {
   if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
   for (const x of items) {
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
+    if (!x.me && x.wa) { c.appendChild(waCard(x)); continue; }
     const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b);
   }
   if (waiting) { const t = document.createElement('div'); t.className = 'lab'; t.textContent = T.typing; c.appendChild(t); }
@@ -160,10 +176,13 @@ function draw() {
   const nomId = !waiting && !pc ? (items.filter((x) => !x.me).pop()?.nom || '') : ''; // a nominee's first screen: the friend's words, three choices
   $('nom').hidden = !nomId;
   $('friendbtn').hidden = live.consent || !!pc || !!nomId;
+  $('wabtn').hidden = live.consent || !!pc || !!nomId || !mayWaInvite(me.user.email);
+  const lastWa = !waiting && !pc ? items.filter((x) => !x.me).pop() : null; // the newest message Yenta wrote stays on the stage with its button
+  $('wastage').hidden = !lastWa?.wa; $('wastage').textContent = ''; if (lastWa?.wa) $('wastage').appendChild(waCard(lastWa));
   if (!pc) {
     const lastY = items.filter((x) => !x.me).pop();
     // a match is read on its card below, not twice: the bubble says only that she found someone (5 Dec 2026)
-    const line = lastY?.match && !$('mcard').hidden ? T.fromYenta : lastYenta(items);
+    const line = lastY?.wa ? '💌' : lastY?.match && !$('mcard').hidden ? T.fromYenta : lastYenta(items);
     $('say').classList.toggle('dots', waiting || !line);
     $('say').textContent = waiting || !line ? '• • •' : oneLang(line, LANG);
     $('miclbl').textContent = voiceLabel(items, LANG);
