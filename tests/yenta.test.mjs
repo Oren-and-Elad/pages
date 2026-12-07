@@ -552,3 +552,17 @@ test('ask your own ChatGPT: once the raw paste is deleted, her answer\'s mark st
   assert.equal(items[0].text, 'למדתי ממנו.\nאיך זה מסתדר?');
   assert.equal(Y.gptOffer({ items }), false);
 });
+
+test('watercolor faces (Oren\'s card, 7 Dec 2026): only an invented card draws one, falls back to the initial, files are small jpgs', async () => {
+  const fs = await import('node:fs');
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(c\.invented && \/\^\[a-z0-9\]\{2,40\}\$\/i\.test\(m\.id/);
+  assert.match(app, /img\.onerror = \(\) => img\.remove\(\)/);
+  const dir = new URL('../yenta/faces/', import.meta.url);
+  const files = fs.readdirSync(dir);
+  assert.ok(files.length > 0);
+  for (const f of files) {
+    assert.match(f, /^[a-z0-9]{2,40}\.jpg$/i);
+    assert.ok(fs.statSync(new URL(f, dir)).size < 90 * 1024, `${f} is over 90 KB`);
+  }
+});
