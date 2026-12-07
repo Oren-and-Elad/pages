@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -67,7 +67,7 @@ function listenTo(stream) {
 function stopMeter() { try { meter?.ctx.close(); } catch { /* closed */ } meter = null; }
 // voice first: the big mic is the one action; "write instead" opens the same talk as text
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); $('stage').scrollTop = $('stage').scrollHeight; } };
-$('kbd').onclick = () => writing(true);
+$('kbd').onclick = () => { vnCancel(); writing(true); }; // writing instead drops a recording in progress (nothing is sent)
 $('friendbtn').onclick = () => send(NOMINATE);
 $('wabtn').onclick = () => { writing(true); send(WA_START); }; // 'invite on WhatsApp' (6 Dec 2026): Yenta asks who, writes one message in your voice // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
 for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
@@ -88,7 +88,7 @@ $('pwgo').onclick = () => { say(''); signInWithEmailAndPassword(auth, $('em').va
 $('out').onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async (user) => {
-  hangUp(false);
+  hangUp(false); vnCancel();
   stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
   gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true;
   $('app').hidden = $('out').hidden = $('aboutbtn').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
@@ -191,11 +191,15 @@ function draw() {
     $('say').classList.toggle('dots', waiting || !line);
     $('say').textContent = waiting || !line ? '• • •' : oneLang(line, LANG);
     $('miclbl').textContent = voiceLabel(items, LANG);
+    vn.items = items; vn.stage = live.consent || nomId ? null : vnStage(items);
+    if (!waiting && line) drawSay(vn.stage, lastY);
   }
+  drawVn(waiting);
   showFace();
   $('stage').scrollTop = $('app').classList.contains('writing') ? $('stage').scrollHeight : 0;
+  keepQ();
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }
-  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); }
+  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); else if (x.vo && !pc) playVo(x.vo); }
 }
 
 const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
@@ -367,6 +371,146 @@ const elCall = (url) => sockCall({ url, rate: 16000,
     else if (m.type === 'ping') api.send({ type: 'pong', event_id: m.ping_event?.event_id });
   } });
 
+// ---- the voice-note interview (Oren's card, #mait, 7 Dec 2026; logic.mjs vnStage …, the Mac's proto/vn-logic.mjs). The
+// red mic records: a tap sends VN_KEY and waits for the Mac's `[vn:ek_…]` (a one-use transcription key), opens a WebRTC
+// transcription session with it (the same road as the live call: RTCPeerConnection, the 'oai-events' channel, the SDP
+// POSTed to /v1/realtime/calls), and the clock runs; a second tap stops, the last words are committed, and the words
+// arrive as `…transcription.completed` events, put together in commit order. The note goes as an ordinary message,
+// `🎙️ m:ss · <words>`; nothing heard → she says so and nothing is sent. Her reply carries her voice (`[vo:]`), played at
+// once (the tap allowed it); a refused play says "tap to hear". Three minutes at most a note.
+const vn = { state: 'idle', stream: null, pc: null, dc: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null, cancel: false, items: [], stage: null, later: '' };
+const MIC_SVG = $('mic').innerHTML;
+const STOP_SVG = '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="3" width="16" height="16" rx="3" fill="#fff"/></svg>';
+const voAudio = new Audio(); voAudio.playsInline = true;
+voAudio.addEventListener('playing', () => { if (!pc && voAudio.src.startsWith('data:audio/mp4')) setMood('talk'); });
+for (const ev of ['ended', 'pause']) voAudio.addEventListener(ev, () => { if (!pc) showFace(); });
+const unlockAudio = () => { try { voAudio.src = SILENT; voAudio.play().catch(() => {}); } catch { /* no audio */ } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, ms) { const until = Date.now() + ms; for (;;) { const v = fn(); if (v) return v; if (Date.now() > until || vn.cancel) return null; await sleep(250); } }
+function playVo(b64) {
+  const src = voSrc(b64); if (!src) return;
+  try { voAudio.pause(); } catch { /* idle */ }
+  voAudio.src = src;
+  voAudio.play().then(() => { if ($('msg').textContent === T.vnTapHear) say(''); }).catch(() => { say(T.vnTapHear); $('msg').onclick = () => { $('msg').onclick = null; say(''); voAudio.play().catch(() => {}); }; });
+}
+// drawSay — her bubble in voice-note mode: what she said, then the question in red under "Yenta asks" / "and now", and
+// "hear again" when the message carries her voice
+function drawSay(st, lastY) {
+  const box = $('say');
+  const asking = st && st.asking && st.question && vn.later !== st.id;
+  if (!asking && !lastY?.vo) return;
+  if (asking) {
+    box.classList.remove('dots'); box.textContent = '';
+    if (st.said) { const sd = el('span', 'sd', oneLang(st.said, LANG)); sd.onclick = () => sd.classList.toggle('open'); box.append(sd); }
+    box.append(el('span', `kq${st.said ? ' next' : ''}`, st.said ? T.vnNow : T.vnAsks), el('span', 'qq', st.question));
+  }
+  if (lastY?.vo) {
+    const again = el('button', 'again'); again.type = 'button'; again.dataset.t = 'vn-again';
+    again.append(el('i', '', '▶'), ` ${T.vnAgain}`); again.onclick = () => playVo(lastY.vo);
+    box.append(document.createElement('br'), again);
+  }
+}
+// drawVn — the bar, his last note, the mic's state, the clock, and screen 3 (today's three done: the short-call card)
+function drawVn(waiting = false) {
+  const st = pc ? null : vn.stage; const busy = vn.state !== 'idle'; const rec = vn.state === 'rec';
+  const writingOn = $('app').classList.contains('writing');
+  const on = !!st && vn.later !== st.id;
+  $('vnbar').hidden = !on;
+  if (on) {
+    $('vnbart').textContent = vnBarLine(st, nb.cur?.pages || 0, LANG);
+    const pk = $('vnpacks'); pk.textContent = '';
+    vnDots(st.count, st.asking).forEach((d, i) => pk.appendChild(el('span', d, d === 'on' ? T.vnToday(i + 1) : String(i + 1))));
+  }
+  const lastMe = vn.items.filter((x) => x.me).pop();
+  const showMe = !pc && !!lastMe?.vnote && vn.items.slice(-2).includes(lastMe);
+  $('vnme').hidden = !showMe; if (showMe) $('vnme').textContent = vnmeText(lastMe.vnote, on && st.asking ? 90 : 150);
+  const card = on && st.done && !busy && !waiting && !writingOn;
+  $('vncall').hidden = $('vnbtns').hidden = !card;
+  $('dock').hidden = card;
+  $('app').classList.toggle('vnmode', on || busy); $('app').classList.toggle('vnme-on', showMe); $('app').classList.toggle('vndone', card); $('app').classList.toggle('vnasking', on && st.asking);
+  if (pc) { $('vnclock').hidden = true; $('vnlater').hidden = true; return; }
+  $('mic').classList.toggle('end', rec); $('mic').classList.toggle('ring', !busy && !live.consent);
+  if ($('mic').dataset.vn !== String(rec)) { $('mic').dataset.vn = String(rec); $('mic').innerHTML = rec ? STOP_SVG : MIC_SVG; }
+  $('mic').disabled = busy && !rec;
+  $('vnclock').hidden = !rec;
+  if (busy) $('miclbl').textContent = rec ? T.vnRec : vn.state === 'stop' ? T.vnWait : T.vnConn;
+  else if (waiting && vn.items.filter((x) => x.me).pop()?.vnote) $('miclbl').textContent = T.vnWait; // her answer to his note is on its way
+  else if (on) $('miclbl').textContent = T.vnTap;
+  $('vnlater').hidden = !(busy || (on && st.asking));
+  if (busy || (on && st.asking)) for (const id of ['datebtn', 'friendbtn', 'gptbtn', 'wabtn']) $(id).hidden = true; // the other links rest while she asks
+  keepQ();
+}
+// keepQ — her question is the focal point: when the bubble is taller than the stage, its bottom stays in view
+// (or, on screen 3, the short-call buttons do)
+function keepQ() {
+  if (pc || $('app').classList.contains('writing')) return;
+  const target = $('say').querySelector('.qq') ? $('say') : !$('vnbtns').hidden ? $('vnbtns') : null;
+  if (!target) return;
+  const over = target.getBoundingClientRect().bottom - $('stage').getBoundingClientRect().bottom + 8;
+  if (over > 0) $('stage').scrollTop += over;
+}
+function vnTickClock() { $('vnclock').textContent = clockOf((Date.now() - vn.t0) / 1000); }
+function vnReset() {
+  clearInterval(vn.tick); clearTimeout(vn.maxT);
+  try { vn.pc?.close(); } catch { /* closed */ }
+  vn.stream?.getTracks().forEach((t) => t.stop());
+  Object.assign(vn, { state: 'idle', stream: null, pc: null, dc: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null });
+  if (me) draw(); else drawVn();
+}
+function vnCancel() { if (vn.state === 'idle') return; vn.cancel = true; tel('step', 'vn:cancel'); vnReset(); }
+async function vnStart() {
+  if (vn.state !== 'idle' || pc || !me) return;
+  say(''); unlockAudio(); vn.cancel = false;
+  vn.state = 'key'; drawVn();
+  try { vn.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { vnReset(); say('אין גישה למיקרופון. אשרו מיקרופון לאתר ונסו שוב. · Allow the microphone for this site and try again.'); return; }
+  let ask = '';
+  try { ask = (await post(VN_KEY)).id; } catch { vnReset(); say(T.vnFail); return; }
+  const got = await waitFor(() => vnAnswer(rows.b, me?.user.uid, ask), 30000);
+  if (vn.cancel) return;
+  if (!got?.key) { tel('step', got ? 'vn:refused' : 'vn:no-key', { ok: false }); vnReset(); if (!got) say(T.vnFail); return; } // a cap line is her own message, shown on the stage
+  vn.state = 'conn'; drawVn();
+  let step = 'pc';
+  try {
+    const p = new RTCPeerConnection(); vn.pc = p;
+    p.addTrack(vn.stream.getAudioTracks()[0], vn.stream);
+    const dc = p.createDataChannel('oai-events'); vn.dc = dc;
+    dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } if (p === vn.pc) vn.segs = vnSegs(vn.segs, e); };
+    const open = new Promise((ok) => { dc.onopen = () => ok(true); setTimeout(() => ok(false), 10000); });
+    step = 'offer'; const offer = await p.createOffer(); await p.setLocalDescription(offer);
+    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${got.key}`, 'content-type': 'application/sdp' } });
+    if (!r.ok) throw new Error(`post ${r.status}`);
+    step = 'answer'; await p.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+    step = 'open'; if (!(await open)) throw new Error('channel');
+  } catch (e) {
+    if (vn.cancel) return;
+    tel('step', `vn:fail-${step}`, { ok: false }); vnReset(); say(T.vnFail); return;
+  }
+  if (vn.cancel) return;
+  vn.state = 'rec'; vn.t0 = Date.now(); vnTickClock(); vn.tick = setInterval(vnTickClock, 250);
+  vn.maxT = setTimeout(vnStop, VN_MAX_SEC * 1000);
+  tel('step', 'vn:rec'); drawVn();
+}
+async function vnStop() {
+  if (vn.state !== 'rec') return;
+  const p = vn.pc; const sec = (Date.now() - vn.t0) / 1000;
+  vn.state = 'stop'; clearInterval(vn.tick); clearTimeout(vn.maxT); unlockAudio(); drawVn();
+  await sleep(700); // the last words are still on their way over the line
+  try { vn.dc.send(JSON.stringify({ type: 'input_audio_buffer.commit' })); } catch { /* closed: what was committed stays */ }
+  const t1 = Date.now();
+  await waitFor(() => p !== vn.pc || (Date.now() - t1 > 1500 && vn.segs.open.size === 0), 15000);
+  if (vn.cancel || p !== vn.pc) return;
+  const words = vnTranscript(vn.segs);
+  vnReset();
+  if (!words) { tel('step', 'vn:empty'); say(T.vnEmpty); return; }
+  tel('step', 'vn:sent', { ms: Math.round(sec * 1000) });
+  await send(vnLine(sec, words));
+}
+$('vnlater').onclick = () => { if (vn.state !== 'idle') { vnCancel(); return; } if (vn.stage) vn.later = vn.stage.id; draw(); };
+$('vncalllater').onclick = () => { if (vn.stage) vn.later = vn.stage.id; draw(); };
+$('vncallgo').onclick = () => liveCall(SHORT_START);
+$('vncallvn').onclick = () => $('mic').onclick();
+
 // ---- the founders' settings (Oren, #mait, 3 Dec 2026): provider and voice for the interview; "the person chooses"
 // exists and stays off for now. Shown only to the founders; the server checks the sender again before it changes anything.
 let setOpen = false;
@@ -424,15 +568,25 @@ function hangUp(tell) {
   if (tell) { say(''); send('rt-end'); }
   if (me) draw();
 }
+// the red mic records a voice note (Oren's card, 7 Dec 2026); during a live call it still ends the call
 $('mic').onclick = async () => {
   if (pc) { hangUp(true); return; }
+  if (vn.state === 'rec') { vnStop(); return; }
+  if (vn.state !== 'idle') return; // connecting, or her words are still arriving
   if (!gate.passed) { runGate(() => $('mic').onclick()); return; }
-  say('');
-  if (await openMic()) await send(INTERVIEW_START);
+  vnStart();
 };
+// liveCall — the existing live call (the two-minute one from screen 3 sends SHORT_START)
+async function liveCall(line = INTERVIEW_START) {
+  if (pc || vn.state !== 'idle') return;
+  if (!gate.passed) { runGate(() => liveCall(line)); return; }
+  say('');
+  if (await openMic()) await send(line);
+}
 const consent = async (yes) => {
   if (yes && !gate.passed) { runGate(() => consent(true)); return; } // after the consent line's yes, before any talk
-  $('consent').hidden = true; if (yes) await openMic(); await send(yes ? 'כן' : 'לא'); };
+  // the voice notes' consent (vnConsent): a yes opens no live mic, the next mic tap records
+  const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn) await openMic(); await send(yes ? 'כן' : 'לא'); };
 $('cyes').onclick = () => consent(true);
 $('cno').onclick = () => consent(false);
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('ask').requestSubmit(); } });
