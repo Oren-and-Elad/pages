@@ -147,6 +147,9 @@
   .mc { margin: 12px 16px; background: #fff; border: 2px solid var(--ink); border-radius: 20px; overflow: hidden; box-shadow: 4px 4px 0 var(--mus); text-align: start; unicode-bidi: plaintext; }
   #chat .mc { margin: 4px 0; align-self: stretch; }
   .mc .tile { position: relative; height: 116px; background: linear-gradient(135deg, #E9A27A, #F6D3A6); display: flex; align-items: center; justify-content: center; border-bottom: 2px solid var(--ink); }
+  .mc .tile.has-face { height: 220px; background: var(--cream); }
+  .mc .tile .face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+  .mc .tile .badge, .mc .tile .tag { z-index: 1; }
   .mc .ini { width: 70px; height: 70px; border-radius: 50%; background: var(--cream); border: 2px solid var(--ink); font: 400 34px "Secular One", Heebo, sans-serif; color: var(--red); display: flex; align-items: center; justify-content: center; }
   .mc .badge { position: absolute; bottom: 10px; inset-inline-start: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 1px 10px; font: 400 18px "Secular One", Heebo, sans-serif; transform: rotate(-2deg); }
   .mc .tag { position: absolute; top: 9px; inset-inline-end: 10px; background: var(--mus); border: 1.5px solid var(--ink); border-radius: 999px; padding: 0 9px; font: 800 12px Heebo, sans-serif; }

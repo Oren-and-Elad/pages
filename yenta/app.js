@@ -573,7 +573,16 @@ function matchCard(m) {
   const c = m.card || {};
   const box = el('div', 'mc'); box.dir = 'auto'; box.dataset.id = m.id;
   const tile = el('div', 'tile');
-  tile.appendChild(el('div', 'ini', (c.name || '♥').trim().charAt(0)));
+  const ini = el('div', 'ini', (c.name || '♥').trim().charAt(0));
+  tile.appendChild(ini);
+  // a watercolor portrait for an invented person (Oren's card, #mait, 7 Dec 2026: "ג. ציור בצבעי מים"); a real person
+  // keeps the initial until they give a photo. A missing picture falls back to the initial.
+  if (c.invented && /^[a-z0-9]{2,40}$/i.test(m.id || '')) {
+    const img = el('img', 'face'); img.alt = ''; img.loading = 'lazy'; img.src = `faces/${m.id}.jpg`;
+    img.onload = () => { tile.classList.add('has-face'); ini.remove(); };
+    img.onerror = () => img.remove();
+    tile.appendChild(img);
+  }
   if (c.name) tile.appendChild(el('div', 'badge', cardHead(c)));
   if (c.invented) tile.appendChild(el('div', 'tag', T.invented));
   box.appendChild(tile);
