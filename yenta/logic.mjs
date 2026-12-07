@@ -59,6 +59,9 @@ export function talk(rows, uid) {
     if (plumbing(x) || (!me && about.has(x.q))) { hidden.push(x); continue; }
     if (me && x.text.startsWith(GPT_PREFIX)) { x.gpt = true; x.text = GPT_SHOWN; } // the pasted answer is never shown back raw
     if (!me && GPT_DONE.test(x.text)) { x.gpt = true; x.text = x.text.replace(GPT_DONE, '').trim(); } // her answer to a paste: the paste itself is deleted on the Mac
+    if (!me && voOf(x.text)) { x.vo = voOf(x.text); x.text = x.text.replace(VO_MARK, '').trim(); } // her voice (voice-note replies)
+    if (!me && nbqOf(x.text)) { x.nbq = nbqOf(x.text); x.text = x.text.replace(NBQ_MARK, '').trim(); } // the notebook's state
+    if (me && vnoteOf(x.text)) x.vnote = vnoteOf(x.text); // his voice note, drawn as .vnme
     if (!me && callKey(x.text)) { x.key = callKey(x.text); x.text = x.text.replace(RT_MARK, ''); }
     if (!me && phKey(x.text)) { x.ph = phKey(x.text); x.text = x.text.replace(PH_MARK, ''); }
     if (!me && elUrl(x.text)) { x.el = elUrl(x.text); x.text = x.text.replace(EL_MARK, ''); }
@@ -71,7 +74,7 @@ export function talk(rows, uid) {
   for (const x of [...hidden].sort((a, b) => a.at - b.at)) { const m = x.me && /^react:([A-Za-z0-9_-]{1,60}):(yes|no|maybe)$/.exec(x.text); if (m) reacted[m[1]] = m[2]; }
   out.sort((a, b) => a.at - b.at);
   // the notebook's ask and answer (no model call, a quick read) never make the talk wait, nor answer a real message
-  const all = [...out, ...hidden].filter((x) => !(x.me ? x.text === NOTEBOOK : NB_LINE.test(x.text.trim())));
+  const all = [...out, ...hidden].filter((x) => !(x.me ? (x.text === NOTEBOOK || x.text === VN_KEY) : (NB_LINE.test(x.text.trim()) || VN_ONLY.test(x.text))));
   const lastMine = all.filter((x) => x.me).sort((a, b) => a.at - b.at).pop();
   const waiting = !!lastMine && !all.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
   return { items: out, waiting, reacted };
@@ -101,7 +104,7 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
 // subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE || r.text === WA_START)) || (!r.me && NB_LINE.test(String(r.text).trim())) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE || r.text === WA_START || r.text === VN_KEY)) || (!r.me && (NB_LINE.test(String(r.text).trim()) || VN_ONLY.test(String(r.text)))) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // ---- the reaction to a match (Oren, #mait, 5 Dec 2026): the Mac ends every match message with `[match:<id>]`; the page
 // strips it and, while that match is Yenta's last line, draws three buttons. A tap sends `react:<id>:yes|no|maybe`
 // (plumbing, never shown); the Mac keeps the tap's words in the talk and, after a no or a maybe, asks one short question.
@@ -601,3 +604,109 @@ export function gptPrompt(lang = 'he') {
 // gptOffer — whether the stage offers the button: after the opening (Yenta has answered at least once), not during a
 // consent question or a call, and not once an answer was pasted (the notebook screen still offers it).
 export const gptOffer = ({ items = [], consent = false, call = false } = {}) => !consent && !call && items.some((x) => !x.me) && !items.some((x) => x.gpt);
+
+// ---- the voice-note interview (Oren's card, #mait, 7 Dec 2026; the Mac's proto/vn-logic.mjs; design/vn-shots.mjs) ----
+// The red mic records a voice note: the page sends VN_KEY (plumbing), the Mac answers ONLY `[vn:ek_…]`, a one-use OpenAI
+// Realtime TRANSCRIPTION key; the page streams the mic to it over WebRTC (POST /v1/realtime/calls, the data channel's
+// `conversation.item.input_audio_transcription.completed` events, in commit order), then sends `🎙️ m:ss · <words>` as an
+// ordinary message. Her reply to a voice note carries her voice, `[vo:<base64 m4a>]`; every ordinary reply carries the
+// notebook's state, `[nbq:<question id or ->:<page 1-6>:<asked today 0-3>]`, and an asked question is her LAST line.
+// None of these marks is ever shown.
+export const VN_KEY = 'vn-key';
+const VN_MARK = /\s*\[vn:(ek_[A-Za-z0-9_-]{8,200})\]/;
+const VN_ONLY = /^\s*\[vn:ek_[A-Za-z0-9_-]{8,200}\]\s*$/;
+export const vnKeyOf = (text) => (VN_MARK.exec(String(text || '')) || [])[1] || '';
+const VO_MARK = /\s*\[vo:([A-Za-z0-9+/=]{16,})\]/;
+export const voOf = (text) => (VO_MARK.exec(String(text || '')) || [])[1] || '';
+const NBQ_MARK = /\s*\[nbq:([a-z]{2,20}|-):([1-6]):([0-9])\]/;
+export function nbqOf(text) {
+  const m = NBQ_MARK.exec(String(text || '')); if (!m) return null;
+  return { qid: m[1] === '-' ? '' : m[1], page: Number(m[2]), count: Number(m[3]) };
+}
+// vnAnswer — the Mac's answer to the vn-key ask `qid`: { key } (the one-use key) or { text } (the cap line, a failure),
+// or null while none came
+export function vnAnswer(rows, uid, qid) {
+  if (!qid) return null;
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || r.questionId !== qid || typeof r.text !== 'string') continue;
+    const at = ms(r.createdAt); if (!best || at >= best.at) best = { at, text: r.text };
+  }
+  if (!best) return null;
+  const key = vnKeyOf(best.text);
+  return key ? { key } : { text: best.text.trim() };
+}
+// the voice-note line: m:ss and the words; the whole line fits the message cap
+export const VN_MAX_SEC = 180; // three minutes a note
+export const clockOf = (sec) => { const s = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const vnLine = (sec, words) => { const w = String(words || '').replace(/\s+/g, ' ').trim(); return w ? `🎙️ ${clockOf(Math.min(sec, VN_MAX_SEC))} · ${w}`.slice(0, TEXT_MAX - 10) : ''; };
+const VNOTE = /^🎙️?\s(\d{1,2}:[0-5]\d)\s·\s([\s\S]+)$/u;
+export function vnoteOf(text) { const m = VNOTE.exec(String(text || '').trim()); return m ? { clock: m[1], text: m[2].trim() } : null; }
+// vnSegs — the transcript of one recording, from the session's events, in the order the audio was committed.
+// st = { order: [item ids], text: { id: words }, open: Set of ids still being transcribed }
+export const vnSegs0 = () => ({ order: [], text: {}, open: new Set() });
+export function vnSegs(st, e) {
+  const id = e && e.item_id;
+  if (!id) return st;
+  if (e.type === 'input_audio_buffer.committed') { if (!st.order.includes(id)) st.order.push(id); st.open.add(id); }
+  else if (e.type === 'conversation.item.input_audio_transcription.completed') { if (!st.order.includes(id)) st.order.push(id); st.text[id] = String(e.transcript || '').trim(); st.open.delete(id); }
+  else if (e.type === 'conversation.item.input_audio_transcription.failed') st.open.delete(id);
+  return st;
+}
+export const vnTranscript = (st) => st.order.map((id) => st.text[id] || '').filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+// splitQ — her reply as { said, question }: with a question asked, its last line is the question
+export function splitQ(text) {
+  const lines = String(text || '').split('\n'); while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (lines.length < 2) return { said: '', question: lines.join('\n').trim() };
+  return { said: lines.slice(0, -1).join('\n').trim(), question: lines[lines.length - 1].trim() };
+}
+export const NB_PAGE_NAMES = { he: ['מי ואיפה', 'ילדים ומשפחה', 'יהדות', 'הרגלים', 'אופי', 'הלב'], en: ['Who and where', 'Kids and family', 'Judaism', 'Habits', 'Character', 'The heart'] };
+export const DAY_MAX = 3; // the Mac's notebook-logic DAY_MAX: up to three questions a Sydney day
+export const sydneyDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+// vnStage — what the stage shows in voice-note mode, from her latest message: null when it carries no notebook state;
+// else { page, count, asking, question, said, done, id }. done: today's three are asked and answered (screen 3).
+export function vnStage(items = [], nowMs = Date.now()) {
+  const y = [...items].reverse().find((x) => !x.me);
+  if (!y || !y.nbq) return null;
+  const asking = !!y.nbq.qid;
+  const { said, question } = asking ? splitQ(y.text) : { said: y.text, question: '' };
+  const today = Number.isFinite(y.at) && sydneyDay(y.at) === sydneyDay(nowMs);
+  return { id: y.id, page: y.nbq.page, count: today ? y.nbq.count : 0, asking, question, said, done: today && !asking && y.nbq.count >= DAY_MAX };
+}
+// vnDots — today's three dots: 'done' (asked, answered), 'on' (asked now), '' (not yet)
+export const vnDots = (count, asking) => Array.from({ length: DAY_MAX }, (_, i) => (i < count - (asking ? 1 : 0) ? 'done' : asking && i === count - 1 ? 'on' : ''));
+// vnBarLine — the progress bar's line: the page now, or (today's three done) the pages full and a cheer
+export function vnBarLine(st, pagesFull = 0, lang = 'he') {
+  if (!st) return '';
+  const he = lang !== 'en';
+  if (st.done) return he ? `📓 ${pagesFull} מתוך 6 דפים · סיימת את השאלות של היום 🎉` : `📓 ${pagesFull} of 6 pages · today's questions done 🎉`;
+  const name = NB_PAGE_NAMES[he ? 'he' : 'en'][st.page - 1] || '';
+  return he ? `📓 דף ${st.page} מתוך 6: ${name}` : `📓 Page ${st.page} of 6: ${name}`;
+}
+// vnmeText — his last voice note on the stage, cut at a word to `max` characters (while she asks, it stays short so her
+// question keeps the room; a CSS line clamp drew half of the next line in the bubble's padding)
+export function vnmeText(vnote, max = 150) {
+  const t = String(vnote?.text || '').trim(); if (!t) return '';
+  const cut = t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, '')}…`;
+  return `🎙️ ${vnote.clock} · ${cut}`;
+}
+// vnConsent — the consent line on the stage is the voice notes' (the Mac's consentLine('vn')): its yes opens no live mic
+export const vnConsent = (items) => askingConsent(items) && /ההודעות הקוליות|voice notes are transcribed/.test(items[items.length - 1].text);
+// SHORT_START — screen 3's "talk now, 2 minutes": the existing live call, cut to two minutes on the Mac (vn-logic shortPlan)
+export const SHORT_START = '📞 שיחה קצרה · Short call';
+export const VN_TEXT = {
+  he: { vnTap: 'לחצו ודברו, כמה שבא לכם', vnRec: 'מקליטה… לחצו שוב לסיום', vnConn: 'מתחברת…', vnWait: 'רגע, ינטה מקשיבה…', vnLater: 'להמשיך אחר כך', vnAsks: 'ינטה שואלת', vnNow: 'ועכשיו', vnAgain: 'לשמוע שוב', vnEmpty: 'לא שמעתי כלום הפעם. נסו שוב, קרוב יותר לטלפון, או כתבו לי.', vnFail: 'ההקלטה לא הצליחה. נסו שוב, או כתבו לי.', vnTapHear: 'הקישו כדי לשמוע את ינטה', vnToday: (n) => `שאלה ${n} היום`, vnCallT: '📞 שיחה קצרה עם ינטה', vnCallS: 'שאלה אחת, עד 2 דקות.', vnCallGo: 'לדבר עכשיו, 2 דקות', vnCallVn: 'לענות בהודעה קולית' },
+  en: { vnTap: 'Tap and talk, as long as you like', vnRec: 'Recording… tap again to finish', vnConn: 'Connecting…', vnWait: 'One moment, Yenta is listening…', vnLater: 'Continue later', vnAsks: 'Yenta asks', vnNow: 'And now', vnAgain: 'Hear again', vnEmpty: "I didn't hear anything this time. Try again, closer to the phone, or write to me.", vnFail: "The recording didn't work. Try again, or write to me.", vnTapHear: 'Tap to hear Yenta', vnToday: (n) => `Question ${n} today`, vnCallT: '📞 A short call with Yenta', vnCallS: 'One question, up to 2 minutes.', vnCallGo: 'Talk now, 2 minutes', vnCallVn: 'Answer with a voice note' },
+};
+Object.assign(TEXT.he, VN_TEXT.he); Object.assign(TEXT.en, VN_TEXT.en); // one T table on the page
+// SILENT — a tiny silent WAV: played on the tap that starts or stops a recording, so the phone lets her voice play
+// later, when her reply arrives (iOS allows a later play only on an element a tap already played)
+export const SILENT = (() => {
+  const n = 800; const b = new Uint8Array(44 + n * 2); const v = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let s = ''; for (const x of b) s += String.fromCharCode(x);
+  return `data:audio/wav;base64,${btoa(s)}`;
+})();
+export const voSrc = (b64) => (/^[A-Za-z0-9+/=]{16,}$/.test(String(b64 || '')) ? `data:audio/mp4;base64,${b64}` : '');

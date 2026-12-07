@@ -566,3 +566,105 @@ test('watercolor faces (Oren\'s card, 7 Dec 2026): only an invented card draws o
     assert.ok(fs.statSync(new URL(f, dir)).size < 90 * 1024, `${f} is over 90 KB`);
   }
 });
+
+// ---- the voice-note interview (7 Dec 2026) ----
+test('voice notes: the key ask and its answer are plumbing, never shown, never make the talk wait', () => {
+  const rows = [
+    { id: 'm1', text: 'שלום', fromUid: 'u', createdAt: 1 },
+    { id: 'y1', text: 'היי', askerUid: 'u', questionId: 'm1', createdAt: 2 },
+    { id: 'k1', text: Y.VN_KEY, fromUid: 'u', createdAt: 3 },
+  ];
+  let t = Y.talk(rows, 'u');
+  assert.deepEqual(t.items.map((x) => x.id), ['m1', 'y1']);
+  assert.equal(t.waiting, false, 'the key ask does not turn her face to "thinking"');
+  rows.push({ id: 'y2', text: '[vn:ek_abcdefgh12345]', askerUid: 'u', questionId: 'k1', createdAt: 4 });
+  t = Y.talk(rows, 'u');
+  assert.deepEqual(t.items.map((x) => x.id), ['m1', 'y1']);
+  assert.deepEqual(Y.vnAnswer(rows, 'u', 'k1'), { key: 'ek_abcdefgh12345' });
+  assert.equal(Y.vnAnswer(rows, 'u', 'k9'), null);
+  assert.equal(Y.vnAnswer(rows, 'u', ''), null);
+  const cap = [...rows, { id: 'k2', text: Y.VN_KEY, fromUid: 'u', createdAt: 5 }, { id: 'y3', text: 'התקציב נגמר · Budget used up', askerUid: 'u', questionId: 'k2', createdAt: 6 }];
+  assert.deepEqual(Y.vnAnswer(cap, 'u', 'k2'), { text: 'התקציב נגמר · Budget used up' });
+  assert.equal(Y.talk(cap, 'u').items.pop().id, 'y3', 'a cap line is a real message, shown');
+});
+
+test('voice notes: her voice and the notebook mark are read and stripped; his note is recognised', () => {
+  const rows = [
+    { id: 'm1', text: '🎙️ 0:31 · 41, ואני פתוח בערך מ-33 עד 42', fromUid: 'u', createdAt: 1 },
+    { id: 'y1', text: 'רשמתי.\nאיפה אתה גר?\n[nbq:where:1:2][vo:QUJDREVGR0hJSktMTU5PUA==]', askerUid: 'u', questionId: 'm1', createdAt: 2 },
+  ];
+  const { items } = Y.talk(rows, 'u');
+  assert.deepEqual(items[0].vnote, { clock: '0:31', text: '41, ואני פתוח בערך מ-33 עד 42' });
+  assert.equal(items[1].text, 'רשמתי.\nאיפה אתה גר?');
+  assert.equal(items[1].vo, 'QUJDREVGR0hJSktMTU5PUA==');
+  assert.deepEqual(items[1].nbq, { qid: 'where', page: 1, count: 2 });
+  assert.ok(!/\[(vo|nbq|vn):/.test(Y.lastYenta(items)));
+  assert.equal(Y.vnoteOf('🎙️ ראיון קולי · Voice interview'), null);
+});
+
+test('voice notes: the line, the clock, the transcript in commit order', () => {
+  assert.equal(Y.clockOf(31), '0:31'); assert.equal(Y.clockOf(125.7), '2:05');
+  assert.equal(Y.vnLine(31, '  שלום   לך '), '🎙️ 0:31 · שלום לך');
+  assert.equal(Y.vnLine(400, 'x'), '🎙️ 3:00 · x');
+  assert.equal(Y.vnLine(5, '   '), '');
+  assert.ok(Y.vnLine(10, 'א'.repeat(5000)).length <= Y.TEXT_MAX - 10);
+  let st = Y.vnSegs0();
+  for (const e of [
+    { type: 'input_audio_buffer.committed', item_id: 'a' },
+    { type: 'input_audio_buffer.committed', item_id: 'b' },
+    { type: 'conversation.item.input_audio_transcription.completed', item_id: 'b', transcript: 'עולם' },
+    { type: 'session.created' },
+  ]) st = Y.vnSegs(st, e);
+  assert.equal(st.open.size, 1);
+  st = Y.vnSegs(st, { type: 'conversation.item.input_audio_transcription.completed', item_id: 'a', transcript: ' שלום ' });
+  assert.equal(st.open.size, 0);
+  assert.equal(Y.vnTranscript(st), 'שלום עולם');
+  st = Y.vnSegs(st, { type: 'input_audio_buffer.committed', item_id: 'c' });
+  st = Y.vnSegs(st, { type: 'conversation.item.input_audio_transcription.failed', item_id: 'c' });
+  assert.equal(st.open.size, 0); assert.equal(Y.vnTranscript(st), 'שלום עולם');
+  assert.equal(Y.vnTranscript(Y.vnSegs0()), '');
+});
+
+test('voice notes: the stage — question card, progress bar, dots, and screen 3 when today is done', () => {
+  const now = Date.parse('2026-12-07T05:00:00Z');
+  const it = (nbq, text = 'רשמתי.\nאיפה אתה גר?', at = now - 1000) => [{ id: 'm', me: true, text: 'x', at: at - 1 }, { id: 'y', me: false, text, nbq, at }];
+  assert.equal(Y.vnStage([{ id: 'y', me: false, text: 'hi', at: now }], now), null);
+  const a = Y.vnStage(it({ qid: 'where', page: 1, count: 2 }), now);
+  assert.deepEqual([a.asking, a.question, a.said, a.done, a.count], [true, 'איפה אתה גר?', 'רשמתי.', false, 2]);
+  assert.deepEqual(Y.vnDots(2, true), ['done', 'on', '']);
+  assert.deepEqual(Y.vnDots(1, false), ['done', '', '']);
+  assert.deepEqual(Y.vnDots(3, false), ['done', 'done', 'done']);
+  assert.equal(Y.vnBarLine(a, 0), '📓 דף 1 מתוך 6: מי ואיפה');
+  const d = Y.vnStage(it({ qid: '', page: 2, count: 3 }, 'כמעט סיימנו.'), now);
+  assert.deepEqual([d.done, d.said, d.question], [true, 'כמעט סיימנו.', '']);
+  assert.match(Y.vnBarLine(d, 5), /^📓 5 מתוך 6 דפים · סיימת/);
+  const old = Y.vnStage(it({ qid: '', page: 2, count: 3 }, 'x', now - 3 * 86400e3), now);
+  assert.deepEqual([old.done, old.count], [false, 0], 'yesterday\'s three do not close today');
+  assert.equal(Y.vnStage(it({ qid: 'age', page: 1, count: 1 }, 'רק שאלה?'), now).question, 'רק שאלה?');
+  assert.equal(Y.T === undefined, true);
+  assert.equal(typeof Y.TEXT.he.vnToday, 'function'); assert.equal(Y.TEXT.he.vnToday(1), 'שאלה 1 היום');
+  assert.equal(Y.SHORT_START, '📞 שיחה קצרה · Short call');
+});
+
+test('voice notes: the silent unlock sound and her voice as a playable source', () => {
+  assert.match(Y.SILENT, /^data:audio\/wav;base64,UklGR/);
+  assert.equal(Y.voSrc('QUJDREVGR0hJSktMTU5PUA=='), 'data:audio/mp4;base64,QUJDREVGR0hJSktMTU5PUA==');
+  assert.equal(Y.voSrc('<script>'), '');
+  assert.equal(Y.voSrc(''), '');
+});
+
+test('voice notes: their consent line opens no live mic; the interview\'s still does', () => {
+  const vnLine = 'לפני שמתחילים, חשוב לי שתדע/י: ההודעות הקוליות שלך מתומללות אצל OpenAI. מסכים/ה? (כן / לא)\nBefore we start (voice notes are transcribed by OpenAI): Agree? (yes / no)';
+  const ivLine = 'לפני שמתחילים, חשוב לי שתדע/י: הראיון הקולי הוא שיחה חיה. מסכים/ה? (כן / לא)\nBefore we start: Agree? (yes / no)';
+  assert.equal(Y.vnConsent([{ id: 'a', me: false, text: vnLine }]), true);
+  assert.equal(Y.vnConsent([{ id: 'a', me: false, text: ivLine }]), false);
+  assert.equal(Y.vnConsent([{ id: 'a', me: false, text: vnLine }, { id: 'b', me: true, text: 'כן' }]), false);
+  assert.equal(Y.vnConsent([]), false);
+});
+
+test('voice notes: his last note on the stage is cut at a word', () => {
+  assert.equal(Y.vnmeText({ clock: '0:08', text: 'אני גר בבונדי' }), '🎙️ 0:08 · אני גר בבונדי');
+  const long = Y.vnmeText({ clock: '1:02', text: 'מילה '.repeat(60) }, 90);
+  assert.ok(long.endsWith('מילה…') && long.length <= 90 + 12, long);
+  assert.equal(Y.vnmeText(null), ''); assert.equal(Y.vnmeText({ clock: '0:01', text: ' ' }), '');
+});
