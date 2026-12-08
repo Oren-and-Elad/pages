@@ -125,7 +125,7 @@ export function cardOf(text) {
   if (!j || typeof j !== 'object') return null;
   const c = {};
   for (const [k, n] of Object.entries(CARD_STR)) if (typeof j[k] === 'string' && j[k].trim()) c[k] = j[k].trim().slice(0, n);
-  if (Number.isInteger(j.age) && j.age >= 18 && j.age <= 99) c.age = j.age;
+  if (Number.isInteger(j.age) && j.age >= 21 && j.age <= 99) c.age = j.age;
   if (Number.isInteger(j.chance) && j.chance >= 1 && j.chance <= 99) c.chance = j.chance;
   if (j.invented === true) c.invented = true;
   return c.name ? c : null;
@@ -757,7 +757,9 @@ export const FORM_SCREENS = [
   { id: 'photo', kind: 'photo', skip: true }, { id: 'hide', kind: 'text', key: 'hide', skip: true, max: 500 },
   { id: 'oneThing', kind: 'text', key: 'oneThing', skip: true, max: 400 },
 ];
-const AGE_OK = (n) => Number.isInteger(n) && n >= 18 && n <= 99;
+// MIN_AGE — Yenta is 21+ (Noga's idea, Oren's card, 9 Dec 2026; was 18)
+export const MIN_AGE = 21;
+const AGE_OK = (n) => Number.isInteger(n) && n >= MIN_AGE && n <= 99;
 // genderOfName — a first name's likely gender (Oren, 9 Dec 2026: "by the name you can tell, most of the time"): a short
 // list of common Israeli and English names, then the Hebrew ending (ה / ית → a woman). '' when unsure; the person confirms.
 const MEN = /^(אורן|אלעד|ערן|אוהד|דני|דניאל|יוסי|משה|דוד|אבי|רון|גיל|עומר|איתי|יונתן|נועם|עידו|אייל|גיא|תומר|אסף|יואב|רועי|עמית|אמיר|ניר|אלון|שי|טל|יובל|אורי|אריאל|בן|מיכאל|אליעד|ישי|רז|עוז|עמרי|שחר|oren|elad|eran|ohad|danny|daniel|david|avi|ron|gil|omer|itai|jonathan|noam|ido|eyal|guy|tomer|asaf|yoav|roy|amit|amir|nir|alon|uri|ariel|ben|michael|james|john|josh|adam|sam|matt|tom|jack|josh|max|noah|ethan|liam|jacob)$/i;
@@ -827,12 +829,12 @@ export function formStart({ saved = null, guess = {} } = {}) {
   }
   return { a, guessed };
 }
-// formRange — the default age range once the age is known: ±5, kept within 18-99
-export const formRange = (age) => ({ ageMin: Math.max(18, age - 5), ageMax: Math.min(99, age + 5) });
+// formRange — the default age range once the age is known: ±5, kept within MIN_AGE-99
+export const formRange = (age) => ({ ageMin: Math.max(MIN_AGE, age - 5), ageMax: Math.min(99, age + 5) });
 // formOk — may this screen go on? Required screens need their answer; skippable ones always may
 export function formOk(id, a = {}) {
   switch (id) {
-    case 'name': return !!String(a.name || '').trim(); // 18+ follows from the age (Oren, 9 Dec 2026: ask only what she cannot tell)
+    case 'name': return !!String(a.name || '').trim(); // 21+ follows from the age (Oren, 9 Dec 2026: ask only what she cannot tell)
     case 'age': return AGE_OK(a.age);
     case 'who': return !!a.gender && !!a.seeking && (a.gender !== 'self' || !!String(a.genderSelf || '').trim());
     case 'range': return AGE_OK(a.ageMin) && AGE_OK(a.ageMax) && a.ageMin <= a.ageMax;
@@ -867,8 +869,8 @@ export const FORM_TEXT = {
   he: {
     back: 'חזרה', next: 'המשך', skip: 'דילוג', thinks: 'ינטה חושבת ש:', right: 'נכון?', step: (i, n) => `${i} מתוך ${n}`,
     lang: { q: 'שפה', o: { he: 'עברית', en: 'English' } },
-    name: { say: 'נתחיל בקטנה. איך קוראים לך?', q: 'שם פרטי', ph: 'השם שלך', adult: 'אני בן/בת 18 ומעלה' },
-    age: { say: 'ובאיזה גיל אנחנו?', q: 'גיל' },
+    name: { say: 'נתחיל בקטנה. איך קוראים לך?', q: 'שם פרטי', ph: 'השם שלך', adult: 'אני בן/בת 21 ומעלה' },
+    age: { say: 'ובאיזה גיל אנחנו?', q: 'גיל', young: 'ינטה פתוחה מגיל 21 ומעלה.' },
     who: { say: 'ועכשיו: מי את/ה ואת מי מחפשים.', q: 'אני', q2: { m: 'מחפש', f: 'מחפשת', n: 'מחפש/ת' }, self: 'במילים שלי',
       gender: { man: 'גבר', woman: 'אישה', self: 'אתאר בעצמי' }, seeking: { men: 'גברים', women: 'נשים', both: 'שניהם' } },
     range: { say: { m: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.', f: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.', n: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.' }, q: 'טווח גילים', from: 'מגיל', to: 'עד גיל' },
@@ -898,8 +900,8 @@ export const FORM_TEXT = {
   en: {
     back: 'Back', next: 'Next', skip: 'Skip', thinks: 'Yenta thinks:', right: 'Right?', step: (i, n) => `${i} of ${n}`,
     lang: { q: 'Language', o: { he: 'עברית', en: 'English' } },
-    name: { say: "Let's start small. What's your name?", q: 'First name', ph: 'Your name', adult: "I'm 18 or older" },
-    age: { say: 'And how old are we?', q: 'Age' },
+    name: { say: "Let's start small. What's your name?", q: 'First name', ph: 'Your name', adult: "I'm 21 or older" },
+    age: { say: 'And how old are we?', q: 'Age', young: 'Yenta is for 21 and over.' },
     who: { say: 'Now: who you are, and who you are looking for.', q: 'I am', q2: 'Looking for', self: 'In my words',
       gender: { man: 'A man', woman: 'A woman', self: "I'll describe it" }, seeking: { men: 'Men', women: 'Women', both: 'Both' } },
     range: { say: 'What age range suits you? You can change it later.', q: 'Age range', from: 'From', to: 'To' },
