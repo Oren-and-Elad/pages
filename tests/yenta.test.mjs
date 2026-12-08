@@ -863,3 +863,12 @@ test('form v3.1 (Oren 9 Dec): the name screen needs only a name; 18+ follows fro
   assert.equal(L.guessSeeking('woman'), 'men');
   assert.equal(L.guessSeeking(''), '');
 });
+
+test('app.js: every function it calls from logic.mjs is imported (a missing import broke the gender guess, 9 Dec 2026)', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  const L = await import('../yenta/logic.mjs');
+  const imported = new Set(src.match(/import \{([^}]*)\} from '\.\/logic\.mjs'/)[1].split(',').map((s) => s.trim()));
+  const missing = Object.keys(L).filter((k) => typeof L[k] === 'function' && !imported.has(k) && new RegExp(`(?<![\\w.])${k}\\(`).test(src) && !new RegExp(`(function|const|let) ${k}\\b`).test(src));
+  assert.deepEqual(missing, []);
+});
