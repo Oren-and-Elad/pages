@@ -886,3 +886,10 @@ test('props: every form screen and the end has its own drawing in Yenta\'s style
   const src = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   assert.match(src, /propSvg\(end \? 'end' : sc\.id\)/, 'the form draws it');
 });
+
+test('push: an open app clears Yenta\'s stale notifications from the tray (Oren, 9 Dec 2026)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(src, /getNotifications\?\.\(\)\) \|\| \[\]\) n\.close\(\)/, 'every open notification is closed');
+  assert.match(src, /\nclearTray\(\);\n/, 'on open');
+  assert.match(src, /visibilityState === 'visible'\) clearTray\(\)/, 'and on every return to the app');
+});

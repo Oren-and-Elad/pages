@@ -740,6 +740,14 @@ async function pushTel(open) {
   } catch { /* the queue stays; the next open sends it */ } finally { telBusy = false; }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'push-tel') pushTel(false); });
+// clearTray — the app is open, so a Yenta notification still in the phone's tray is stale: what it announced is on the
+// screen now, or was already answered (Oren, #mait, 9 Dec 2026: he said no to a match in the app, then tapped its old
+// "Yenta found someone" notification and landed in a chat with no card). Closed on every open and every return.
+async function clearTray() {
+  try { const r = await swReady; for (const n of (await r?.getNotifications?.()) || []) n.close(); } catch { /* nothing to clear */ }
+}
+clearTray();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clearTray(); });
 async function syncSub(sub) {
   if (!sub || !me) return;
   const k = `yenta-push:${me.user.uid}`;
