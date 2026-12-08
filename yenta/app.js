@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -18,7 +18,8 @@ const loaded = { a: false, b: false }; // both sides read once ⇒ what is on sc
 const known = new Set(); let primed = false; let opened = false; // opened: this sign-in already started the first interview
 
 // ---- language and Yenta's face (design v5, #mait 2 Dec 2026; Oren 3 Dec: "she needs a face", voice first, writing too)
-const LANG = pickLang(location.search, navigator.language);
+let LANG_SAVED = ''; try { LANG_SAVED = localStorage.getItem(LANG_KEY) || ''; } catch { /* private mode */ }
+const LANG = pickLang(location.search, LANG_SAVED || navigator.language); // v3: the form's language pick is kept on the phone
 const T = TEXT[LANG];
 if (LANG === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
@@ -1050,7 +1051,8 @@ function formTick(items) {
   if (fm.open) { $('app').hidden = true; if (fm.i === FORM_SCREENS.length) drawEndState(); }
 }
 function openForm() {
-  fm.open = true; fm.i = 0; openAbout(false); $('app').hidden = true; $('form').hidden = false; document.body.classList.add('formon');
+  fm.open = true; fm.i = 0;
+  try { const d = JSON.parse(sessionStorage.getItem(FORM_DRAFT_KEY) || 'null'); sessionStorage.removeItem(FORM_DRAFT_KEY); if (d?.a) { fm.a = { ...fm.a, ...d.a }; fm.i = Math.max(0, Math.min(FORM_SCREENS.length - 1, d.i | 0)); fm.touched = !!d.touched; } } catch { /* none */ } openAbout(false); $('app').hidden = true; $('form').hidden = false; document.body.classList.add('formon');
   tel('screen', 'form'); drawForm();
 }
 function closeForm(redraw = true) {
@@ -1067,7 +1069,7 @@ function go(step) {
 $('fback').onclick = () => { if (fm.i === 0) closeForm(); else go(-1); };
 async function saveForm() {
   fm.saveId = 'sending';
-  try { fm.saveId = (await post(formLine(fm.a))).id; } catch { fm.saveId = 'failed'; }
+  try { fm.saveId = (await post(formLine({ ...fm.a, lang: LANG }))).id; } catch { fm.saveId = 'failed'; }
   drawEndState();
 }
 function guessNote(keys, label) {
@@ -1080,10 +1082,10 @@ function goBtns({ ok = true, skip = false, nextText = FT.next }) {
   if (skip) { const s = fel('button', 'b2', skip === true ? FT.skip : skip); s.type = 'button'; s.onclick = () => go(1); g.append(s); }
   return g;
 }
-function opts(key, list, { two = false, auto = true } = {}) {
+function opts(key, list, { two = false, auto = true, gender = fm.a.gender } = {}) {
   const box = fel('div', two ? 'opts two' : 'opts');
   for (const v of list) {
-    const b = fel('button', 'opt' + (String(fm.a[key]) === v ? ' on' : ''), formOptLabel(LANG, key === 'gender' || key === 'seeking' ? '' : key, v, fm.a.gender));
+    const b = fel('button', 'opt' + (String(fm.a[key]) === v ? ' on' : ''), formOptLabel(LANG, key === 'gender' || key === 'seeking' ? '' : key, v, gender));
     if (key === 'gender' || key === 'seeking') b.textContent = FT.who[key][v];
     b.type = 'button';
     b.onclick = () => { fm.a[key] = v; touch(key); if (auto && !(key === 'area' && v === 'outside')) { drawForm(); clearTimeout(fm.adv); const at = fm.i; fm.adv = setTimeout(() => { if (fm.open && fm.i === at) go(1); }, 180); } else drawForm(); };
@@ -1111,6 +1113,13 @@ function drawForm() {
   const b = $('fbody'); b.textContent = '';
   const ok = formOk(sc.id, fm.a);
   if (sc.id === 'name') {
+    const lg = fel('div', 'opts two'); // v3: Hebrew or English, on the first screen; the page reloads in it, the answers wait
+    for (const v of FORM_CHOICES.lang) {
+      const lb = fel('button', 'opt' + (LANG === v ? ' on' : ''), FT.lang.o[v]); lb.type = 'button';
+      lb.onclick = () => { if (v === LANG) return; try { localStorage.setItem(LANG_KEY, v); sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ a: fm.a, i: fm.i, touched: fm.touched })); } catch { /* private mode */ } location.search = langSearch(location.search, v); };
+      lg.append(lb);
+    }
+    b.append(fel('div', 'fq', FT.lang.q), lg);
     b.append(fel('div', 'fq', t.q));
     const inp = fel('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = t.ph; inp.value = fm.a.name || ''; inp.autocomplete = 'given-name'; inp.dir = 'auto';
     const nx = goBtns({ ok });
@@ -1137,9 +1146,10 @@ function drawForm() {
   } else if (sc.kind === 'choice') {
     b.append(fel('div', 'fq', fsay(t.q)));
     const g = guessNote([sc.key], formOptLabel(LANG, sc.key, fm.a[sc.key], fm.a.gender)); if (g) b.append(g);
-    b.append(opts(sc.key, FORM_CHOICES[sc.key], { two: ['kids', 'wantKids', 'smoking', 'status', 'jewish'].includes(sc.key) || sc.key === 'area' }));
+    b.append(opts(sc.key, FORM_CHOICES[sc.key], { two: ['kids', 'wantKids', 'smoking', 'status', 'jewish'].includes(sc.key) || sc.key === 'area', auto: !sc.key2 }));
+    if (sc.key2) { const pg = partnerGender(fm.a.seeking); b.append(fel('div', 'fq', gf(FT[sc.key2].q, pg)), opts(sc.key2, FORM_CHOICES[sc.key2], { auto: false, gender: pg })); }
     if (sc.key === 'area' && fm.a.area === 'outside') b.append(fel('div', 'note red', t.wait));
-    if (fm.a[sc.key] || sc.skip) b.append(goBtns({ ok, skip: sc.skip && !fm.a[sc.key] }));
+    if ((fm.a[sc.key] && (!sc.key2 || fm.a[sc.key2])) || sc.skip) b.append(goBtns({ ok, skip: sc.skip && !fm.a[sc.key] }));
   } else if (sc.id === 'photo') {
     b.append(fel('div', 'fq', t.q));
     const ph = fel('div', 'ph');
