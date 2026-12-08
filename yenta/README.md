@@ -94,3 +94,20 @@ answers with no model call and nothing kept (`~/god-work/mait/proto/logic.mjs no
 ready|not-ready` and the missing items as `• …` lines. Tapping the pill opens a calm screen: six pages, what Yenta still
 needs to know (one line each) and "let's talk about it", which starts the voice call. `notebookOf`, `notebookDue`,
 `nbPill` in `logic.mjs`; tests in `tests/yenta.test.mjs`.
+
+**The short form first (Oren's card, 8 Dec 2026, #mait; design `~/god-work/mait/form-first.md`, "v2 after Fable's
+review").** Approval stage: shown only with `?form=1` in the address, or to a person the Mac says is in tester mode
+(`tester.on`) with no form saved yet. A first visit sends nothing new, so nobody else's flow changes. 15 screens, one
+question each, with Yenta's face and her line (in the person's gender once known), big buttons, a thin progress line,
+and back on every screen (back on the first closes it). The order: 18+ and name; age; who and whom; age range; area
+(outside Sydney = the waitlist, said plainly); here for how long; status; kids now; want kids; Jewish life; partner must
+be Jewish; smoking (skippable); photo (optional, reciprocal, with consent on the screen); "don't show me to…" (optional,
+private); one thing Yenta should know (a line; the 30-second voice note is marked "soon"). The end: "I know the basics,
+not you yet", a small notebook (basics ✓, character and heart = only a talk), and [talk now] (the existing interview
+call) or [a voice note later]. While it is open, the first interview and the permissions step wait. The page sends
+`__form__` (plumbing) and the Mac answers `📝 {tester, saved, guess}` — the guess (name, age, gender, area, smoking, no
+kids, Jewish life, read from Yenta's card) shows as "ינטה חושבת ש: … נכון?" and is saved only when the person goes
+through the form. The answers go once, at the end, as `form:{json}`; the Mac validates them
+(`~/god-work/mait/proto/form-logic.mjs formOf`) and keeps `data/<uid>/form.json`, answering `📝 ✓` or `📝 ✗`. Photos
+never leave the phone (no storage service yet). Nothing reads the form yet: matching, the judge and the prompts are
+unchanged. `formWanted`, `formShow`, `formAnswerOf`, `formSaved`, `formStart`, `formOk`, `formLine`, `gf` in logic.mjs.

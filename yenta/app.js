@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -104,7 +104,7 @@ $('out').onclick = () => signOut(auth);
 onAuthStateChanged(auth, async (user) => {
   hangUp(false); vnCancel();
   stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
-  gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true;
+  gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true; fmReset();
   $('app').hidden = $('out').hidden = $('aboutbtn').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
   if (!user) return;
   say(T.moment);
@@ -170,9 +170,10 @@ function draw() {
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
   // Yenta's face with the big mic (voice first); the written talk is one tap away ("write instead").
   // only once the send can go: a draw while another line still waits (push-tel, notebook) used to mark it opened and never send
-  if (!opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
+  formTick(items); // the short form (testers or ?form=1 only) holds the first interview and the permissions step while open
+  if (!fm.open && !opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
-  if (!gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
+  if (!fm.open && !gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
   const lastWaId = items.filter((x) => !x.me && x.wa).pop()?.id;
   for (const x of items) {
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
@@ -1022,3 +1023,163 @@ function googleRedirect() {
   say(T.moment);
   signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken)).catch((e) => { signinFail('redirect', e?.code); say('הכניסה לא הצליחה. Sign-in failed.'); });
 })();
+
+// ---- the short form first (Oren's card, #mait, 8 Dec 2026; ~/god-work/mait/form-first.md "v2 after Fable's review").
+// Approval stage: only with ?form=1, or for a person the Mac says is in tester mode and has no form saved yet. A first
+// visit is never asked (a first-time person cannot be a tester), so nobody else's flow changes. One question a screen,
+// Yenta's face and her line, big buttons, a thin progress line, back on every screen. While it is open the first
+// interview and the permissions step wait; its end offers the talk or a voice note later. Saved once, at the end, as
+// one `form:` line (proto/form-logic.mjs validates and keeps data/<uid>/form.json). Photos never leave the phone.
+const FT = FORM_TEXT[LANG];
+const FORM_URL = formWanted(location.search);
+const fm = { open: false, dismissed: false, asked: '', got: null, touched: false, i: 0, a: {}, guessed: [], saveId: '', photos: [], consent: false, autoRange: false };
+const fmReset = () => { Object.assign(fm, { open: false, dismissed: false, asked: '', got: null, touched: false, i: 0, a: {}, guessed: [], saveId: '', photos: [], consent: false, autoRange: false }); document.body.classList.remove('formon'); $('form').hidden = true; };
+$('fback').textContent = `${LANG === 'he' ? '→' : '←'} ${FT.back}`;
+const fel = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fsay = (x) => gf(x, fm.a.gender);
+// formTick — from draw(): ask the Mac once a sign-in (only a returning person, or ?form=1), read its answer, open the form
+function formTick(items) {
+  if (!me || !(loaded.a && loaded.b)) return;
+  if (!fm.asked && (FORM_URL || items.length)) { fm.asked = 'sending'; post(FORM_ASK).then((r) => { fm.asked = r.id; }, () => { fm.asked = ''; }); }
+  const got = formAnswerOf(rows.b, me.user.uid);
+  if (got && (!fm.got || got.at > fm.got.at)) {
+    fm.got = got;
+    if (!fm.touched) { const s = formStart({ saved: got.saved, guess: got.guess }); fm.a = { ...s.a, ...fm.a }; fm.guessed = s.guessed.filter((k) => fm.a[k] === s.a[k]); if (fm.open) drawForm(); }
+  }
+  if (!fm.open && !pc && $('perm').hidden && formShow({ url: FORM_URL, tester: !!fm.got?.tester, saved: fm.got?.saved, dismissed: fm.dismissed })) openForm();
+  if (fm.open) { $('app').hidden = true; if (fm.i === FORM_SCREENS.length) drawEndState(); }
+}
+function openForm() {
+  fm.open = true; fm.i = 0; openAbout(false); $('app').hidden = true; $('form').hidden = false; document.body.classList.add('formon');
+  tel('screen', 'form'); drawForm();
+}
+function closeForm(redraw = true) {
+  fm.open = false; fm.dismissed = true; $('form').hidden = true; document.body.classList.remove('formon');
+  if (me) $('app').hidden = false;
+  if (redraw && me) draw();
+}
+const touch = (k) => { fm.touched = true; fm.guessed = fm.guessed.filter((g) => g !== k); };
+function go(step) {
+  fm.i = Math.max(0, Math.min(FORM_SCREENS.length, fm.i + step));
+  if (fm.i === FORM_SCREENS.length && step > 0) saveForm();
+  drawForm(); $('form').scrollTop = 0;
+}
+$('fback').onclick = () => { if (fm.i === 0) closeForm(); else go(-1); };
+async function saveForm() {
+  fm.saveId = 'sending';
+  try { fm.saveId = (await post(formLine(fm.a))).id; } catch { fm.saveId = 'failed'; }
+  drawEndState();
+}
+function guessNote(keys, label) {
+  if (!keys.some((k) => fm.guessed.includes(k))) return null;
+  return fel('div', 'guess', `${FT.thinks} ${label}. ${FT.right}`);
+}
+function goBtns({ ok = true, skip = false, nextText = FT.next }) {
+  const g = fel('div', 'go');
+  const n = fel('button', 'b1', nextText); n.type = 'button'; n.disabled = !ok; n.onclick = () => go(1); g.append(n);
+  if (skip) { const s = fel('button', 'b2', skip === true ? FT.skip : skip); s.type = 'button'; s.onclick = () => go(1); g.append(s); }
+  return g;
+}
+function opts(key, list, { two = false, auto = true } = {}) {
+  const box = fel('div', two ? 'opts two' : 'opts');
+  for (const v of list) {
+    const b = fel('button', 'opt' + (String(fm.a[key]) === v ? ' on' : ''), formOptLabel(LANG, key === 'gender' || key === 'seeking' ? '' : key, v, fm.a.gender));
+    if (key === 'gender' || key === 'seeking') b.textContent = FT.who[key][v];
+    b.type = 'button';
+    b.onclick = () => { fm.a[key] = v; touch(key); if (auto && !(key === 'area' && v === 'outside')) { drawForm(); clearTimeout(fm.adv); const at = fm.i; fm.adv = setTimeout(() => { if (fm.open && fm.i === at) go(1); }, 180); } else drawForm(); };
+    box.append(b);
+  }
+  return box;
+}
+function stepper(key, { min = 18, max = 99, small = false } = {}) {
+  const s = fel('div', 'step');
+  const inp = fel('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = fm.a[key] ?? ''; inp.style.cssText = `width:${small ? 64 : 96}px;text-align:center;font:400 ${small ? 30 : 40}px "Secular One",Heebo,sans-serif;padding:4px;border:0;background:none`;
+  const set = (n) => { n = Math.max(min, Math.min(max, n)); fm.a[key] = n; touch(key); if (key !== 'age') fm.autoRange = false; drawForm(); };
+  const minus = fel('button', '', '−'); minus.type = 'button'; minus.onclick = () => set((fm.a[key] ?? 30) - 1);
+  const plus = fel('button', '', '+'); plus.type = 'button'; plus.onclick = () => set((fm.a[key] ?? 30) + 1);
+  inp.onchange = () => { const n = parseInt(inp.value, 10); if (Number.isInteger(n)) set(n); else drawForm(); };
+  s.append(plus, inp, minus); return s;
+}
+function drawForm() {
+  if (!fm.open) return;
+  const N = FORM_SCREENS.length; const end = fm.i === N; const sc = FORM_SCREENS[fm.i] || { id: 'end' };
+  $('fprog').style.width = `${Math.round((100 * Math.min(fm.i, N)) / N)}%`;
+  $('fstep').textContent = end ? '' : FT.step(fm.i + 1, N);
+  $('fface').innerHTML = yentaSvg(end ? 'proud' : sc.id === 'name' ? 'wink' : sc.id === 'hide' ? 'listen' : 'smile');
+  const t = FT[sc.kind === 'choice' ? sc.key : sc.id] || {};
+  $('fsay').textContent = sc.key === 'partnerJewish' ? t.say[partnerOf(fm.a.seeking)] : fsay(t.say); // the partner's word follows who they look for
+  const b = $('fbody'); b.textContent = '';
+  const ok = formOk(sc.id, fm.a);
+  if (sc.id === 'name') {
+    b.append(fel('div', 'fq', t.q));
+    const inp = fel('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = t.ph; inp.value = fm.a.name || ''; inp.autocomplete = 'given-name'; inp.dir = 'auto';
+    const nx = goBtns({ ok });
+    inp.oninput = () => { fm.a.name = inp.value; touch('name'); nx.querySelector('.b1').disabled = !formOk('name', fm.a); };
+    const g = guessNote(['name'], fm.a.name); if (g) b.append(g);
+    const c = fel('label', 'chk'); const cb = fel('input'); cb.type = 'checkbox'; cb.checked = fm.a.adult === true;
+    cb.onchange = () => { fm.a.adult = cb.checked; fm.touched = true; nx.querySelector('.b1').disabled = !formOk('name', fm.a); };
+    c.append(cb, fel('span', '', fsay(t.adult)));
+    b.append(inp, c, nx);
+  } else if (sc.id === 'age') {
+    b.append(fel('div', 'fq', t.q)); const g = guessNote(['age'], fm.a.age); if (g) b.append(g);
+    b.append(stepper('age'), goBtns({ ok }));
+  } else if (sc.id === 'who') {
+    b.append(fel('div', 'fq', t.q)); const g = guessNote(['gender'], FT.who.gender[fm.a.gender]); if (g) b.append(g);
+    b.append(opts('gender', FORM_CHOICES.gender, { auto: false }));
+    if (fm.a.gender === 'self') { const inp = fel('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = t.self; inp.value = fm.a.genderSelf || ''; inp.dir = 'auto'; inp.oninput = () => { fm.a.genderSelf = inp.value; $('fbody').querySelector('.go .b1').disabled = !formOk('who', fm.a); }; b.append(inp); }
+    b.append(fel('div', 'fq', fsay(t.q2)), opts('seeking', FORM_CHOICES.seeking, { auto: false }), goBtns({ ok }));
+  } else if (sc.id === 'range') {
+    b.append(fel('div', 'fq', t.q)); const g = guessNote(['ageMin', 'ageMax'], `${fm.a.ageMin}–${fm.a.ageMax}`); if (g) b.append(g);
+    if (Number.isInteger(fm.a.age) && (fm.a.ageMin == null || fm.autoRange)) { Object.assign(fm.a, formRange(fm.a.age)); fm.autoRange = true; } // ±5 around the age until they move it
+    const r = fel('div', 'rng'); const c1 = fel('div'); const c2 = fel('div');
+    c1.append(fel('div', 'note', t.from), stepper('ageMin', { small: true })); c2.append(fel('div', 'note', t.to), stepper('ageMax', { small: true }));
+    r.append(c1, c2); b.append(r, goBtns({ ok: formOk('range', fm.a) }));
+  } else if (sc.kind === 'choice') {
+    b.append(fel('div', 'fq', fsay(t.q)));
+    const g = guessNote([sc.key], formOptLabel(LANG, sc.key, fm.a[sc.key], fm.a.gender)); if (g) b.append(g);
+    b.append(opts(sc.key, FORM_CHOICES[sc.key], { two: ['kids', 'wantKids', 'smoking', 'status', 'jewish'].includes(sc.key) || sc.key === 'area' }));
+    if (sc.key === 'area' && fm.a.area === 'outside') b.append(fel('div', 'note red', t.wait));
+    if (fm.a[sc.key] || sc.skip) b.append(goBtns({ ok, skip: sc.skip && !fm.a[sc.key] }));
+  } else if (sc.id === 'photo') {
+    b.append(fel('div', 'fq', t.q));
+    const ph = fel('div', 'ph');
+    const file = fel('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+    for (let k = 0; k < 3; k++) { if (fm.photos[k]) { const im = fel('img'); im.src = fm.photos[k]; im.alt = ''; ph.append(im); } else { const sp = fel('span', '', '+'); sp.onclick = () => file.click(); ph.append(sp); } }
+    file.onchange = () => { const f = file.files?.[0]; if (f && fm.photos.length < 3) { fm.photos.push(URL.createObjectURL(f)); fm.touched = true; } drawForm(); };
+    const add = fel('button', 'b2', t.add); add.type = 'button'; add.onclick = () => file.click(); add.disabled = fm.photos.length >= 3;
+    const c = fel('label', 'chk'); const cb = fel('input'); cb.type = 'checkbox'; cb.checked = fm.consent;
+    cb.onchange = () => { fm.consent = cb.checked; drawForm(); };
+    c.append(cb, fel('span', '', fsay(t.agree)));
+    b.append(ph, add, file, fel('div', 'note', t.rule), c, fel('div', 'note', t.test));
+    const g = goBtns({ ok: fm.photos.length > 0 && fm.consent, skip: t.none }); b.append(g);
+  } else if (sc.kind === 'text') {
+    b.append(fel('div', 'fq', t.q));
+    const ta = fel('textarea'); ta.maxLength = sc.max; ta.placeholder = t.ph; ta.value = fm.a[sc.key] || ''; ta.dir = 'auto';
+    ta.oninput = () => { fm.a[sc.key] = ta.value; fm.touched = true; };
+    b.append(ta);
+    if (sc.id === 'hide') b.append(fel('div', 'note', t.note));
+    if (sc.id === 'oneThing') b.append(fel('div', 'soon', t.voice));
+    b.append(goBtns({ ok: true, nextText: sc.id === 'oneThing' ? t.done : FT.next }));
+  } else {
+    const e = FT.end;
+    $('fsay').textContent = e.say;
+    const nbm = fel('div', 'nbmini');
+    const r1 = fel('div', 'ok'); r1.append(fel('b', '', e.basics), fel('span', '', e.basicsOk));
+    const r2 = fel('div'); r2.append(fel('b', '', e.heart), fel('span', '', e.heartHow));
+    nbm.append(r1, r2);
+    b.append(nbm, fel('div', 'note', fsay(e.more)));
+    if (fm.a.area === 'outside') b.append(fel('div', 'note red', fsay(e.wait)));
+    const st = fel('div', 'note'); st.id = 'fsaved'; b.append(st);
+    const g = fel('div', 'go');
+    const talkB = fel('button', 'b1', e.talk); talkB.type = 'button'; talkB.onclick = () => { closeForm(false); opened = true; liveCall(INTERVIEW_START); };
+    const later = fel('button', 'b2', e.later); later.type = 'button'; later.onclick = () => closeForm();
+    g.append(talkB, later); b.append(g);
+    drawEndState();
+  }
+}
+function drawEndState() {
+  const el = $('fsaved'); if (!el || !me) return;
+  const s = fm.saveId === 'failed' ? 'bad' : formSaved(rows.b, me.user.uid, fm.saveId);
+  el.textContent = s === 'ok' ? FT.end.saved : s === 'bad' ? FT.end.bad : FT.end.saving;
+  el.className = s === 'bad' ? 'note red' : 'note';
+}

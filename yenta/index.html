@@ -219,6 +219,33 @@
   .vnbtns .vnlater { justify-self: center; }
   #app.vnmode:not(.writing) #face svg { width: 120px; } #app.vnmode.vnme-on:not(.writing) #face svg { width: 58px; } #app.vnmode.vndone:not(.writing) #face svg { width: 84px; }
   #app.writing #vnbar, #app.writing .vnme, #app.writing #vncall, #app.writing #vnbtns { display: none; }
+  /* the short form first (Oren, #mait, 8 Dec 2026; form-first.md v2): one question a screen, testers or ?form=1 only */
+  body.formon header button:not(#out) { display: none !important; }
+  #form { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 6px 22px 22px; overflow-y: auto; }
+  #form > *, #form #fbody > * { flex-shrink: 0; }
+  #form .fbar { height: 3px; background: var(--soft); border-radius: 2px; overflow: hidden; } #form .fbar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .3s; }
+  #form .ftop { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  #form .fback { background: none; border: 0; color: var(--lab); font: 700 15px Heebo, sans-serif; padding: 6px 0; }
+  #form .lab { color: var(--lab); font-size: 13px; }
+  #form .face { text-align: center; } #form .face svg { width: min(28vw, 110px); }
+  #form .say { margin: 6px 0 4px; text-align: center; }
+  #form .fq { font: 800 14px Heebo, sans-serif; color: var(--lab); margin: 6px 0 2px; }
+  #form .guess { font: 600 14px/1.4 Heebo, sans-serif; color: var(--red); background: #fff6; border: 1.5px dashed var(--mus); border-radius: 12px; padding: 6px 10px; }
+  #form .opts { display: grid; gap: 8px; } #form .opts.two { grid-template-columns: 1fr 1fr; }
+  #form .opt { min-height: 54px; border-radius: 14px; background: #fff; color: var(--ink); border: 2px solid var(--ink); font: 700 17px Heebo, sans-serif; padding: 6px 14px; }
+  #form .opt.on { background: var(--ink); color: #fff; }
+  #form input[type=text], #form textarea { width: 100%; font: 600 18px Heebo, sans-serif; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--ink); background: #fff; color: var(--ink); }
+  #form textarea { min-height: 110px; font-size: 16px; resize: vertical; }
+  #form .chk { display: flex; gap: 10px; align-items: flex-start; font: 600 16px/1.4 Heebo, sans-serif; } #form .chk input { width: 24px; height: 24px; flex: none; accent-color: var(--red); }
+  #form .step { display: flex; align-items: center; justify-content: center; gap: 18px; } #form .step b { font: 400 44px "Secular One", Heebo, sans-serif; min-width: 70px; text-align: center; }
+  #form .step button { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; font: 800 26px Heebo, sans-serif; color: var(--ink); }
+  #form .rng { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; } #form .rng .step { gap: 8px; } #form .rng .step b { font-size: 34px; min-width: 50px; } #form .rng .step button { width: 44px; height: 44px; font-size: 22px; }
+  #form .note { color: var(--lab); font: 500 14px/1.5 Heebo, sans-serif; } #form .note.red { color: var(--red); font-weight: 600; }
+  #form .ph { display: flex; gap: 8px; justify-content: center; } #form .ph img, #form .ph span { width: 84px; height: 104px; border-radius: 12px; object-fit: cover; border: 2px dashed var(--lab); display: inline-flex; align-items: center; justify-content: center; color: var(--lab); font-size: 26px; }
+  #form .go { margin-top: auto; display: grid; gap: 8px; padding-top: 10px; } #form .go .b1, #form .go .b2 { width: 100%; } #form .go .b1:disabled { opacity: .45; }
+  #form .nbmini { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px; display: grid; gap: 6px; }
+  #form .nbmini div { display: flex; justify-content: space-between; gap: 8px; font: 700 15px Heebo, sans-serif; } #form .nbmini div span { color: var(--lab); font-weight: 500; } #form .nbmini div.ok span { color: #2E7D4F; font-weight: 700; }
+  #form .soon { color: var(--lab); font: 500 14px Heebo, sans-serif; text-align: center; opacity: .8; }
   [hidden] { display: none !important; }
   #gear { background: none; border: 0; font-size: 22px; cursor: pointer; padding: 4px 8px; }
   #settings { position: fixed; inset: 0; background: rgba(43,33,64,.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
@@ -259,6 +286,13 @@
   <button id="pgo" class="b1" type="button"></button>
   <div class="help" id="phelp" hidden></div>
   <button id="pagain" class="b2" type="button" hidden></button>
+</section>
+<section id="form" hidden aria-label="form">
+  <div class="fbar"><i id="fprog"></i></div>
+  <div class="ftop"><button id="fback" class="fback" type="button"></button><span class="lab" id="fstep"></span></div>
+  <div class="face" id="fface"></div>
+  <div class="say" id="fsay" dir="auto"></div>
+  <div id="fbody" style="display:contents"></div>
 </section>
 <section id="app" hidden>
   <div id="stage">
