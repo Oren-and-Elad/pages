@@ -344,13 +344,13 @@ export const TEXT = {
     write: 'לכתוב במקום', voice: 'לדבר', placeholder: 'כתבו לינטה', send: 'שליחה', yes: 'כן, מתחילים', no: 'לא', end: 'סיום השיחה',
     rYes: 'רוצה להכיר', rNo: 'לא בשבילי', rMaybe: 'ספרי לי עוד', date: 'יש לי דייט', friend: 'להמליץ על חבר/ה', gpt: 'לשאול את ChatGPT שלך עליי', gptTitle: 'לשאול את ChatGPT שלך', gptSay: 'אם דיברת הרבה עם ChatGPT, הוא כבר מכיר אותך. בוא/י נשאל אותו עלייך, זה לוקח דקה.', gptConsent: 'אני אקרא רק את מה שתדביק/י כאן. אני שומרת רק מה שלמדתי ממנו, לא את הטקסט עצמו, ומה שתספר/י לי בעצמך תמיד קובע. אפשר לכתוב "מחקי אותי" בכל רגע.', gptOpen: 'לפתוח את ChatGPT', gptCopy: 'השאלה לא הופיעה שם? להעתיק אותה', gptCopied: 'הועתק. להדביק ב-ChatGPT ולשלוח.', gptThere: 'שם: לשלוח, ואז "העתקה" מתחת לתשובה, ולחזור לכאן.', gptPaste: 'להדביק את התשובה של ChatGPT', gptBox: 'לא הצלחתי לקרוא את ההעתקה. הדביקו את התשובה כאן:', gptSend: 'שליחה לינטה', gptShort: 'זה קצר מדי. העתיקו את כל התשובה של ChatGPT.', wa: 'להזמין מישהו בוואטסאפ', waGo: 'שליחה בוואטסאפ', waNote: 'נשלח מהוואטסאפ שלך. הקישור אישי, לשימוש אחד, ל-14 יום.', invited: 'הוזמנת לינטה 💌', linkBad: 'הקישור הזה כבר נוצל או שפג תוקפו. אפשר לבקש ממי ששלח קישור חדש.', nApprove: 'מאשר/ת', nFix: 'לתקן יחד', nDelete: 'למחוק הכל',
     matches: 'ההתאמות שלי', matchesTitle: 'ההתאמות שינטה מצאה לך', noMatches: 'עוד אין התאמות. כשינטה תמצא מישהו, ההצעה תחכה לך כאן.', chance: 'סיכוי משוער', why: 'למה', watch: 'לשים לב', invented: 'דמות לניסיון', saidYes: '✓ ביקשת להכיר', saidNo: 'לא בשבילך', saidMaybe: 'ביקשת לשמוע עוד', fromYenta: 'ינטה מצאה לך מישהו',
-    about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbMeans: 'כמה מתוך 6 העמודים במחברת של ינטה עליך כבר מלאים. מתעדכן כמה דקות אחרי כל שיחה.', nbTalk: 'בואי נדבר על זה', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
+    about: 'מה ינטה יודעת עליי', nb: 'המחברת של ינטה', nbReady: 'מוכנה', nbOf: (p, n) => `${p} מתוך ${n} עמודים`, nbTitle: 'המחברת של ינטה עליך', nbWhy: 'ינטה יוצאת לחפש רק כשהמחברת שלה עליך מלאה. מה שעוד חסר לה:', nbEmpty: 'ינטה עוד לא פתחה את המחברת. ספרו לה על עצמכם, והעמודים יתמלאו.', nbFull: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', nbMeans: 'כמה מתוך 6 העמודים במחברת של ינטה עליך כבר מלאים. מתעדכן כמה דקות אחרי כל שיחה.', nbTalk: 'בואי נדבר על זה', nbForm: 'העובדות מהטופס', nbEdit: '✏️ לתקן את הטופס', nbWhyForm: 'עם הטופס ינטה כבר מחפשת לך, לפי העובדות. כשהמחברת מתמלאת, ההצעות מדויקות יותר. מה שעוד חסר לה:', back: 'חזרה', aboutTitle: 'מה ינטה יודעת עליך', aboutLate: 'ינטה לא ענתה הפעם. נסו שוב בעוד רגע.', again: 'לנסות שוב',
     lock: 'רק ינטה שומעת. אפשר למחוק הכל.', ready: 'רגע, ינטה מתכוננת...', typing: 'ינטה חושבת...', connecting: 'מתחברים לינטה...', redial: 'הקו נפל לרגע. מתחברים שוב...', hears: 'ינטה שומעת אותך', oncall: 'בשיחה', moment: 'רגע...' },
   en: { hello: "Hi, I'm Yenta", intro: "Your personal matchmaker. Let's get to know each other, then I'll go find you someone.", google: 'Sign in with Google', pw: 'I have a password', pwgo: 'Sign in', out: 'Sign out',
     write: 'Write instead', voice: 'Talk', placeholder: 'Write to Yenta', send: 'Send', yes: "Yes, let's start", no: 'No', end: 'End call',
     rYes: 'I want to meet', rNo: 'Not for me', rMaybe: 'Tell me more', date: 'I have a date', friend: 'Recommend a friend', gpt: 'Ask your ChatGPT about me', gptTitle: 'Ask your own ChatGPT', gptSay: "If you've talked a lot with ChatGPT, it already knows you. Let's ask it about you, it takes a minute.", gptConsent: 'I read only what you paste here. I keep only what I learn from it, never the text itself, and what you tell me yourself always wins. Write "delete me" any time.', gptOpen: 'Open ChatGPT', gptCopy: "Question not there? Copy it", gptCopied: 'Copied. Paste it in ChatGPT and send.', gptThere: 'There: send, tap "Copy" under the answer, and come back here.', gptPaste: "Paste ChatGPT's answer", gptBox: "I couldn't read the clipboard. Paste the answer here:", gptSend: 'Send to Yenta', gptShort: "That's too short. Copy ChatGPT's whole answer.", wa: 'Invite someone on WhatsApp', waGo: 'Send on WhatsApp', waNote: 'Sent from your own WhatsApp. The link is personal, one use, 14 days.', invited: "You're invited to Yenta 💌", linkBad: 'This link was already used or has expired. Ask whoever sent it for a new one.', nApprove: 'Approve', nFix: 'Fix it with Yenta', nDelete: 'Delete everything',
     matches: 'My matches', matchesTitle: 'The matches Yenta found you', noMatches: 'No matches yet. When Yenta finds someone, the proposal waits for you here.', chance: 'Chance', why: 'Why', watch: 'Watch for', invented: 'Test character', saidYes: '✓ You asked to meet', saidNo: 'Not for you', saidMaybe: 'You asked to hear more', fromYenta: 'Yenta found you someone',
-    about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbMeans: "How many of the 6 pages in Yenta's notebook about you are full. It updates a few minutes after each talk.", nbTalk: "Let's talk about it", back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
+    about: 'What Yenta knows', nb: "Yenta's notebook", nbReady: 'ready', nbOf: (p, n) => `${p} of ${n} pages`, nbTitle: "Yenta's notebook about you", nbWhy: 'Yenta goes looking only when her notebook about you is full. What she still needs to know:', nbEmpty: "Yenta hasn't opened her notebook yet. Tell her about yourself and the pages will fill.", nbFull: 'The notebook is full. Yenta can go looking for you.', nbMeans: "How many of the 6 pages in Yenta's notebook about you are full. It updates a few minutes after each talk.", nbTalk: "Let's talk about it", nbForm: 'Facts from the form', nbEdit: '✏️ Edit the form', nbWhyForm: 'With the form Yenta already looks for you, by the facts. As the notebook fills, her proposals get sharper. What she still needs to know:', back: 'Back', aboutTitle: 'What Yenta knows about you', aboutLate: "Yenta didn't answer this time. Try again in a moment.", again: 'Try again',
     lock: 'Only Yenta hears you. You can delete everything.', ready: 'Yenta is getting ready...', typing: 'Yenta is thinking...', connecting: 'Connecting to Yenta...', redial: 'The line dropped for a moment. Reconnecting...', hears: 'Yenta hears you', oncall: 'On a call', moment: 'One moment...' },
 };
 
@@ -765,7 +765,7 @@ export function formAnswerOf(rows, uid) {
     if (!r || r.askerUid !== uid || typeof r.text !== 'string') continue;
     const m = /^📝 (\{[\s\S]*\})\s*$/.exec(r.text.trim()); if (!m) continue;
     const at = ms(r.createdAt); if (best && at < best.at) continue;
-    try { const j = JSON.parse(m[1]); best = { tester: j.tester === true, saved: j.saved && typeof j.saved === 'object' ? j.saved : null, guess: j.guess && typeof j.guess === 'object' ? j.guess : {}, at, q: r.questionId || '' }; } catch { /* skip */ }
+    try { const j = JSON.parse(m[1]); best = { tester: j.tester === true, saved: j.saved && typeof j.saved === 'object' ? j.saved : null, guess: j.guess && typeof j.guess === 'object' ? j.guess : {}, consent: j.consent === true, existing: j.existing === true, at, q: r.questionId || '' }; } catch { /* skip */ }
   }
   return best;
 }
@@ -775,8 +775,29 @@ export function formSaved(rows, uid, id) {
   const r = (rows || []).find((x) => x && x.askerUid === uid && x.questionId === id && typeof x.text === 'string' && /^📝 [✓✗]/.test(x.text.trim()));
   return r ? (r.text.trim() === '📝 ✓' ? 'ok' : 'bad') : '';
 }
-// formShow — open the form? With ?form=1 always (the director's approval link); for a tester once, until it is saved
-export const formShow = ({ url = false, tester = false, saved = null, dismissed = false } = {}) => !dismissed && (url || (tester && !saved));
+// formShow — open the form? With ?form=1 always; for everyone signed in without a saved form (Oren's card, 8 Dec 2026):
+// a new person right after the consent (the Mac's answer says consent), every visit until it is saved; a person Yenta
+// already knew (existing) once, pre-filled with her guess (`seen` is kept on the phone, FORM_SEEN_KEY); a tester as before
+export const FORM_SEEN_KEY = 'yenta-form-seen';
+export const formShow = ({ url = false, tester = false, saved = null, dismissed = false, consent = false, existing = false, seen = false } = {}) =>
+  !dismissed && (url || (!saved && (tester || (consent && !(existing && seen)))));
+// formNext — will the consent's yes open the form, not a call? Then the page opens no microphone (the Mac answers the
+// yes with the form, proto/form-logic.mjs formFirst): the Mac has answered the ask and holds no saved form
+export const formNext = (got) => !!got && !got.saved;
+// formFacts — the saved form as the notebook's facts (the Mac keeps the same as facts on pages 1-4): one line a question
+// answered, in the page's language; free text (hide, oneThing) and the photo never
+export function formFacts(saved, lang = 'he') {
+  if (!saved || typeof saved !== 'object') return [];
+  const L = FORM_TEXT[lang === 'en' ? 'en' : 'he']; const g = saved.gender; const out = [];
+  const add = (q, v) => { if (v != null && v !== '') out.push(`${q}: ${v}`); };
+  add(L.name.q, saved.name); add(L.age.q, saved.age);
+  if (saved.gender) add(L.who.q, saved.gender === 'self' ? saved.genderSelf || L.who.gender.self : L.who.gender[saved.gender]);
+  if (saved.seeking) add(gf(L.who.q2, g), L.who.seeking[saved.seeking]);
+  if (saved.ageMin && saved.ageMax) add(L.range.q, `${saved.ageMin}-${saved.ageMax}`);
+  for (const k of ['area', 'stay', 'status', 'kids', 'wantKids', 'jewish', 'partnerJewish', 'smoking']) if (saved[k]) add(gf(L[k].q, g), formOptLabel(lang, k, saved[k], g));
+  if (saved.israeli) add(gf(L.israeli.q, g).replace(/…$/, ''), formOptLabel(lang, 'israeli', saved.israeli, partnerGender(saved.seeking)));
+  return out;
+}
 // formStart — the answers to start from: what was saved, else Yenta's guess (those keys are marked `guessed`)
 export function formStart({ saved = null, guess = {} } = {}) {
   const a = {}; const guessed = [];

@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -171,7 +171,7 @@ function draw() {
   // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
   // Yenta's face with the big mic (voice first); the written talk is one tap away ("write instead").
   // only once the send can go: a draw while another line still waits (push-tel, notebook) used to mark it opened and never send
-  formTick(items); // the short form (testers or ?form=1 only) holds the first interview and the permissions step while open
+  formTick(items); // the short form (everyone without a saved form) holds the first interview and the permissions step while open
   if (!fm.open && !opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
   if (!fm.open && !gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
@@ -622,7 +622,9 @@ async function liveCall(line = INTERVIEW_START) {
 const consent = async (yes) => {
   if (yes && !gate.passed) { runGate(() => consent(true)); return; } // after the consent line's yes, before any talk
   // the voice notes' consent (vnConsent): a yes opens no live mic, the next mic tap records
-  const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn) await openMic(); await send(yes ? 'כן' : 'לא'); };
+  // the form before the call (Oren's card, 8 Dec 2026): when the Mac holds no saved form its answer to this yes is the form,
+  // not a call (proto form-logic formFirst), so no microphone opens here; the form's end offers the talk
+  const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn && !formNext(fm.got)) await openMic(); await send(yes ? 'כן' : 'לא'); };
 $('cyes').onclick = () => consent(true);
 $('cno').onclick = () => consent(false);
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('ask').requestSubmit(); } });
@@ -914,7 +916,11 @@ function drawNbScreen() {
   for (let i = 0; i < c.of; i++) { const d = document.createElement('i'); if (i < c.pages) d.className = 'on'; pages.appendChild(d); }
   $('nbcount').textContent = c.ready ? T.nbFull : T.nbOf(c.pages, c.of);
   $('nbmeans').textContent = T.nbMeans;
-  $('nbwhy').textContent = c.ready ? '' : (c.missing.length ? T.nbWhy : T.nbEmpty); $('nbwhy').hidden = c.ready;
+  const saved = fm.got?.saved || null; // the short form's facts (the Mac keeps them on pages 1-4; they never count as full pages)
+  $('nbwhy').textContent = c.ready ? '' : (c.missing.length ? (saved ? T.nbWhyForm : T.nbWhy) : T.nbEmpty); $('nbwhy').hidden = c.ready;
+  const facts = formFacts(saved, LANG); const fl = $('nbfacts'); fl.textContent = '';
+  for (const f of facts) { const li = document.createElement('li'); li.dir = 'auto'; li.textContent = f; fl.appendChild(li); }
+  $('nbformh').hidden = fl.hidden = !facts.length; $('nbedit').hidden = !saved || !!pc;
   const ul = $('nblist'); ul.textContent = '';
   for (const m of c.missing) { const li = document.createElement('li'); li.dir = 'auto'; li.textContent = m; ul.appendChild(li); }
   ul.hidden = !c.missing.length;
@@ -930,6 +936,8 @@ function openNb(on) {
 }
 $('nbbtn').onclick = () => { if (pc || nb.open || !$('perm').hidden) return; openNb(true); history.pushState({ yentaNb: 1 }, ''); };
 $('nbback').onclick = () => { if (history.state?.yentaNb) history.back(); else openNb(false); };
+// edit the form: it opens on its first screen with the saved answers; a save replaces the facts on the Mac
+$('nbedit').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); fm.dismissed = false; fm.touched = false; fm.saveId = ''; const st = formStart({ saved: fm.got?.saved }); fm.a = st.a; fm.guessed = []; openForm(); };
 $('nbtalk').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); $('mic').onclick(); };
 addEventListener('popstate', () => { if (nb.open) openNb(false); });
 
@@ -1026,8 +1034,9 @@ function googleRedirect() {
 })();
 
 // ---- the short form first (Oren's card, #mait, 8 Dec 2026; ~/god-work/mait/form-first.md "v2 after Fable's review").
-// Approval stage: only with ?form=1, or for a person the Mac says is in tester mode and has no form saved yet. A first
-// visit is never asked (a first-time person cannot be a tester), so nobody else's flow changes. One question a screen,
+// For everyone signed in without a saved form (Oren's card, 8 Dec 2026, "open the form to every user"): a new person right
+// after the consent's yes (the Mac answers that yes with the form instead of a call), a person Yenta already knew once,
+// pre-filled with her guess ("ינטה חושבת ש…"), nothing saved until they go through it. One question a screen,
 // Yenta's face and her line, big buttons, a thin progress line, back on every screen. While it is open the first
 // interview and the permissions step wait; its end offers the talk or a voice note later. Saved once, at the end, as
 // one `form:` line (proto/form-logic.mjs validates and keeps data/<uid>/form.json). Photos never leave the phone.
@@ -1038,16 +1047,22 @@ const fmReset = () => { Object.assign(fm, { open: false, dismissed: false, asked
 $('fback').textContent = `${LANG === 'he' ? '→' : '←'} ${FT.back}`;
 const fel = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fsay = (x) => gf(x, fm.a.gender);
-// formTick — from draw(): ask the Mac once a sign-in (only a returning person, or ?form=1), read its answer, open the form
+// formTick — from draw(): ask the Mac once a sign-in (a first visit only after its first line went, so the interview's
+// opening stays first), read its newest answer, open the form
+const seenKey = () => `${FORM_SEEN_KEY}:${me?.user?.uid || ''}`;
+const formSeen = () => { try { return !!localStorage.getItem(seenKey()); } catch { return false; } };
 function formTick(items) {
   if (!me || !(loaded.a && loaded.b)) return;
-  if (!fm.asked && (FORM_URL || items.length)) { fm.asked = 'sending'; post(FORM_ASK).then((r) => { fm.asked = r.id; }, () => { fm.asked = ''; }); }
+  if (!fm.asked && (FORM_URL || items.length || opened)) { fm.asked = 'sending'; post(FORM_ASK).then((r) => { fm.asked = r.id; }, () => { fm.asked = ''; }); }
   const got = formAnswerOf(rows.b, me.user.uid);
   if (got && (!fm.got || got.at > fm.got.at)) {
     fm.got = got;
     if (!fm.touched) { const s = formStart({ saved: got.saved, guess: got.guess }); fm.a = { ...s.a, ...fm.a }; fm.guessed = s.guessed.filter((k) => fm.a[k] === s.a[k]); if (fm.open) drawForm(); }
   }
-  if (!fm.open && !pc && $('perm').hidden && formShow({ url: FORM_URL, tester: !!fm.got?.tester, saved: fm.got?.saved, dismissed: fm.dismissed })) openForm();
+  if (!fm.open && !pc && vn.state === 'idle' && $('perm').hidden && formShow({ url: FORM_URL, tester: !!fm.got?.tester, saved: fm.got?.saved, dismissed: fm.dismissed, consent: !!fm.got?.consent, existing: !!fm.got?.existing, seen: formSeen() })) {
+    if (fm.got?.existing) { try { localStorage.setItem(seenKey(), '1'); } catch { /* private mode */ } } // a person she knew: once
+    openForm();
+  }
   if (fm.open) { $('app').hidden = true; if (fm.i === FORM_SCREENS.length) drawEndState(); }
 }
 function openForm() {
@@ -1160,8 +1175,10 @@ function drawForm() {
     const c = fel('label', 'chk'); const cb = fel('input'); cb.type = 'checkbox'; cb.checked = fm.consent;
     cb.onchange = () => { fm.consent = cb.checked; drawForm(); };
     c.append(cb, fel('span', '', fsay(t.agree)));
-    b.append(ph, add, file, fel('div', 'note', t.rule), c, fel('div', 'note', t.test));
-    const g = goBtns({ ok: fm.photos.length > 0 && fm.consent, skip: t.none }); b.append(g);
+    // "no photo for now" right under the photos: seen without scrolling on a 390x844 phone (Oren's card, 8 Dec 2026)
+    const none = fel('button', 'b2', t.none); none.type = 'button'; none.id = 'fnophoto'; none.onclick = () => go(1); none.hidden = fm.photos.length > 0;
+    b.append(ph, none, add, file, fel('div', 'note', t.rule), c, fel('div', 'note', t.test));
+    const g = goBtns({ ok: fm.photos.length > 0 && fm.consent }); b.append(g);
   } else if (sc.kind === 'text') {
     b.append(fel('div', 'fq', t.q));
     const ta = fel('textarea'); ta.maxLength = sc.max; ta.placeholder = t.ph; ta.value = fm.a[sc.key] || ''; ta.dir = 'auto';
