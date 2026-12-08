@@ -701,7 +701,7 @@ test('the page: a disconnect gets a grace before it ends, a drop redials, the mi
 });
 
 // ---- the short form first (Oren's card, #mait, 8 Dec 2026; form-first.md v2) ----
-test('form: shown only with ?form=1 or to a tester with nothing saved; never after it is closed', () => {
+test('form: ?form=1, a tester with nothing saved, never after it is closed', () => {
   assert.equal(Y.formWanted('?form=1'), true);
   assert.equal(Y.formWanted('?lang=en&form=1'), true);
   assert.equal(Y.formWanted('?form=10'), false);
@@ -709,7 +709,7 @@ test('form: shown only with ?form=1 or to a tester with nothing saved; never aft
   assert.equal(Y.formShow({ url: true }), true);
   assert.equal(Y.formShow({ tester: true, saved: null }), true);
   assert.equal(Y.formShow({ tester: true, saved: { name: 'x' } }), false);
-  assert.equal(Y.formShow({ tester: false }), false, 'a regular person never meets it');
+  assert.equal(Y.formShow({ tester: false }), false, 'nobody before the Mac says consent (8 Dec: everyone after it)');
   assert.equal(Y.formShow({ url: true, dismissed: true }), false);
 });
 
@@ -792,7 +792,7 @@ test('form: her lines in the person\'s gender; the partner question follows who 
 test('form: the page holds the interview and the permissions step while the form is open; photos never leave the phone', () => {
   assert.match(APP_JS, /if \(!fm\.open && !opened && !waiting && opensInInterview\(/);
   assert.match(APP_JS, /if \(!fm\.open && !gate\.passed && !gate\.busy/);
-  assert.match(APP_JS, /if \(!fm\.asked && \(FORM_URL \|\| items\.length\)\)/, 'a first visit (no talk yet) is never asked unless ?form=1');
+  assert.match(APP_JS, /if \(!fm\.asked && \(FORM_URL \|\| items\.length \|\| opened\)\)/, 'a first visit asks only after its opening line went (8 Dec: the form for everyone)');
   assert.doesNotMatch(APP_JS.slice(APP_JS.indexOf('the short form first')), /uploadBytes|storage|fetch\(/);
   assert.match(APP_JS, /sc\.key === 'partnerJewish' \? t\.say\[partnerOf\(fm\.a\.seeking\)\]/, 'a woman looking for men is asked about him');
   assert.match(PAGE_HTML, /<section id="form" hidden/);
@@ -811,4 +811,35 @@ test('form v3: the partner screen also asks "open to an Israeli / a non-Israeli 
   assert.match(L.formLine({ adult: true, israeli: 'both', lang: 'en' }), /"israeli":"both".*"lang":"en"/);
   assert.equal(L.langSearch('?form=1', 'en'), '?form=1&lang=en');
   assert.equal(L.langSearch('?form=1&lang=en', 'he'), '?form=1&lang=he');
+});
+
+// ---- the short form for everyone, and matching reads it (Oren's card, #mait, 8 Dec 2026)
+test('form for everyone: a new person after the consent, until saved; a person Yenta knew, once; nobody before consent', () => {
+  assert.equal(Y.formShow({ consent: true, saved: null }), true, 'a new person right after the consent');
+  assert.equal(Y.formShow({ consent: false, saved: null }), false, 'never before the consent line is answered');
+  assert.equal(Y.formShow({ consent: true, saved: { name: 'x' } }), false, 'a saved form never opens by itself');
+  assert.equal(Y.formShow({ consent: true, existing: true, seen: false }), true, 'a person she knew: the first time');
+  assert.equal(Y.formShow({ consent: true, existing: true, seen: true }), false, 'a person she knew: only once');
+  assert.equal(Y.formShow({ consent: true, dismissed: true }), false);
+  const rows = [{ id: 'a', askerUid: 'u', text: '📝 {"tester":false,"saved":null,"guess":{"name":"Dana"},"consent":true,"existing":true}', createdAt: 5 }];
+  const got = Y.formAnswerOf(rows, 'u');
+  assert.equal(got.consent, true); assert.equal(got.existing, true); assert.equal(got.guess.name, 'Dana');
+  assert.equal(Y.formNext(got), true, 'no saved form: the consent yes opens the form, not the mic');
+  assert.equal(Y.formNext({ saved: { name: 'x' } }), false); assert.equal(Y.formNext(null), false);
+});
+test('form facts on the notebook screen: the answers in the page language, no free text, edit reopens the form', () => {
+  const saved = { name: 'Dana', age: 30, gender: 'woman', seeking: 'men', ageMin: 28, ageMax: 38, area: 'east', kids: '0', wantKids: 'yes', jewish: 'secular', partnerJewish: 'yes', israeli: 'both', hide: 'Avi', oneThing: 'secret' };
+  const he = Y.formFacts(saved, 'he'); const en = Y.formFacts(saved, 'en');
+  assert.ok(he.includes('גיל: 30') && he.includes('טווח גילים: 28-38') && he.includes('מחפשת: גברים') && he.includes('פתוחה ל: שניהם'), he.join('|'));
+  assert.ok(en.includes('Age: 30') && en.includes('Open to: Both'), en.join('|'));
+  assert.ok(!he.join(' ').includes('Avi') && !he.join(' ').includes('secret'), 'the private list and the free text never show');
+  assert.deepEqual(Y.formFacts(null), []);
+  assert.match(PAGE_HTML, /id="nbfacts"/); assert.match(PAGE_HTML, /id="nbedit"/);
+  assert.match(APP_JS, /formFacts\(saved, LANG\)/); assert.match(APP_JS, /\$\('nbedit'\)\.onclick = [^\n]*openForm\(\)/);
+});
+test('form first in the app: the ask goes on a first visit too, the consent yes opens no mic before the form, the photo skip sits under the photos', () => {
+  assert.match(APP_JS, /if \(!fm\.asked && \(FORM_URL \|\| items\.length \|\| opened\)\)/);
+  assert.match(APP_JS, /if \(yes && !forVn && !formNext\(fm\.got\)\) await openMic\(\)/);
+  assert.match(APP_JS, /consent: !!fm\.got\?\.consent, existing: !!fm\.got\?\.existing, seen: formSeen\(\)/);
+  assert.match(APP_JS, /b\.append\(ph, none, add, file/, '"no photo for now" right under the photos, above the rules');
 });

@@ -127,6 +127,8 @@
   #nblist { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px 10px 14px; padding-inline-start: 32px; margin: 8px 0 16px; }
   #nblist li { margin: 6px 0; }
   #nblist li::marker { color: var(--mus); }
+  #nbfacts { background: #fff; border: 2px dashed var(--mus); border-radius: 16px; padding: 10px 14px; padding-inline-start: 32px; margin: 4px 0 10px; } #nbfacts li { margin: 4px 0; }
+  #nbformh { margin: 6px 0 0; } #nbedit { display: block; margin: 0 auto 16px; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; font: 700 15px Heebo, sans-serif; padding: 8px 16px; }
   #nbbody .go { text-align: center; }
   #nbtalk { height: 52px; border-radius: 26px; border: 2px solid var(--ink); background: var(--red); color: #fff; font: 700 17px Heebo, sans-serif; padding: 0 24px; box-shadow: 3px 3px 0 var(--ink); }
   /* "What Yenta knows about me" (Oren, #mait, 4 Dec 2026): a small pill in the header, and a calm reading screen */
@@ -327,7 +329,7 @@
 </section>
 <section id="nb" hidden aria-labelledby="nbh">
   <div class="top"><div class="face" id="nbface"></div><h2 id="nbh" data-t="nbTitle"></h2><button id="nbback" type="button"></button></div>
-  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbmeans"></p><p id="nbwhy"></p><ul id="nblist"></ul><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
+  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbmeans"></p><p id="nbwhy"></p><ul id="nblist"></ul><p id="nbformh" hidden><b data-t="nbForm"></b></p><ul id="nbfacts" hidden></ul><button id="nbedit" type="button" hidden data-t="nbEdit"></button><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
 </section>
 <section id="gpt" hidden aria-labelledby="gpth">
   <div class="top"><div class="face" id="gface"></div><h2 id="gpth" data-t="gptTitle"></h2><button id="gptback" type="button"></button></div>
