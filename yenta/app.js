@@ -5,6 +5,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
+import { propSvg } from './props.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
 const app = initializeApp(FIREBASE);
@@ -1122,7 +1123,7 @@ function drawForm() {
   const N = FORM_SCREENS.length; const end = fm.i === N; const sc = FORM_SCREENS[fm.i] || { id: 'end' };
   $('fprog').style.width = `${Math.round((100 * Math.min(fm.i, N)) / N)}%`;
   $('fstep').textContent = end ? '' : FT.step(fm.i + 1, N);
-  $('fface').innerHTML = yentaSvg(end ? 'proud' : sc.id === 'name' ? 'wink' : sc.id === 'hide' ? 'listen' : 'smile');
+  $('fface').innerHTML = yentaSvg(end ? 'proud' : sc.id === 'name' ? 'wink' : sc.id === 'hide' ? 'listen' : 'smile') + propSvg(end ? 'end' : sc.id); // a drawing per screen (Oren, 9 Dec 2026)
   const t = FT[sc.kind === 'choice' ? sc.key : sc.id] || {};
   $('fsay').textContent = sc.key === 'partnerJewish' ? t.say[partnerOf(fm.a.seeking)] : fsay(t.say); // the partner's word follows who they look for
   const b = $('fbody'); b.textContent = '';

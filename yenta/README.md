@@ -25,7 +25,8 @@ every interview turn.
 
 **The face and the screen (Oren, 3 Dec 2026, #mait: "very dry", "she needs a face").** The page follows the chosen design
 v5 (`~/god-work/mait/design/v5.html`, decided 2 Dec): cream, ink, red and mustard, Secular One and Heebo, and Yenta drawn
-as an aunt (`face.mjs`). Voice first: everyone lands on her face, a speech bubble with her latest line and the big round
+as an aunt (`face.mjs`). On each screen of the short form she holds up a small drawing of what she asks, a cake for the
+age, a ring for the status, candles for Jewish life (`props.mjs`, Oren 9 Dec 2026: "more drawings, so it feels fun"). Voice first: everyone lands on her face, a speech bubble with her latest line and the big round
 mic; "לכתוב במקום · Write instead" opens the same talk as text, and the small mic beside the text box goes back. Her face
 is calm and alive: she breathes slowly and blinks; on a call she leans in and listens while the person speaks, her mouth
 moves with her voice while she answers (the call's sound level), she winks at the consent question and thinks while a

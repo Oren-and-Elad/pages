@@ -873,3 +873,16 @@ test('app.js: every function it calls from logic.mjs is imported (a missing impo
   const missing = Object.keys(L).filter((k) => typeof L[k] === 'function' && !imported.has(k) && new RegExp(`(?<![\\w.])${k}\\(`).test(src) && !new RegExp(`(function|const|let) ${k}\\b`).test(src));
   assert.deepEqual(missing, []);
 });
+
+test('props: every form screen and the end has its own drawing in Yenta\'s style (Oren, 9 Dec 2026)', async () => {
+  const { PROPS, propSvg } = await import('../yenta/props.mjs');
+  const Y2 = await import('../yenta/logic.mjs');
+  for (const id of [...Y2.FORM_SCREENS.map((s) => s.id), 'end']) {
+    assert.ok(PROPS[id], `a drawing for ${id}`);
+    assert.match(propSvg(id), /^<svg viewBox="0 0 80 80" class="prop" aria-hidden="true">.*<\/svg>$/s);
+  }
+  assert.equal(propSvg('nope'), '');
+  assert.equal(new Set(Object.values(PROPS)).size, Object.keys(PROPS).length, 'no two screens share a drawing');
+  const src = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(src, /propSvg\(end \? 'end' : sc\.id\)/, 'the form draws it');
+});

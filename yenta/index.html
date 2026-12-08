@@ -248,6 +248,11 @@
      of the free space, and a wide screen gets a bigger face and text instead of empty margins */
   body.formon { max-width: min(100%, 680px); }
   #form .face { margin-top: auto; } #form .face svg { width: min(34vw, 170px); }
+  /* each screen: Yenta holds up a drawing of what she asks (props.mjs), on a warm sun behind her (Oren, 9 Dec 2026) */
+  #form .face { display: flex; justify-content: center; align-items: flex-end; background: radial-gradient(circle at 50% 60%, #F6E2B8 0 38%, transparent 39%); }
+  #form .face svg.prop { width: min(21vw, 100px); margin-inline-end: -12px; transform: rotate(6deg); }
+  @media (prefers-reduced-motion: no-preference) { #form .face svg.prop { animation: proppop .35s ease-out both; } }
+  @keyframes proppop { from { opacity: 0; transform: rotate(6deg) scale(.6); } to { opacity: 1; transform: rotate(6deg) scale(1); } }
   #form .say { font-size: clamp(18px, 2.6vw, 24px); }
   #form .flang { align-self: flex-end; background: none; border: 1.5px solid var(--ink); border-radius: 999px; padding: 3px 14px; font: 700 14px Heebo, sans-serif; color: var(--ink); }
   #form input.big { width: 140px; align-self: center; text-align: center; font: 400 48px "Secular One", Heebo, sans-serif; padding: 6px; border-radius: 18px; }
