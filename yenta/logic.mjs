@@ -758,6 +758,21 @@ export const FORM_SCREENS = [
   { id: 'oneThing', kind: 'text', key: 'oneThing', skip: true, max: 400 },
 ];
 const AGE_OK = (n) => Number.isInteger(n) && n >= 18 && n <= 99;
+// genderOfName — a first name's likely gender (Oren, 9 Dec 2026: "by the name you can tell, most of the time"): a short
+// list of common Israeli and English names, then the Hebrew ending (ה / ית → a woman). '' when unsure; the person confirms.
+const MEN = /^(אורן|אלעד|ערן|אוהד|דני|דניאל|יוסי|משה|דוד|אבי|רון|גיל|עומר|איתי|יונתן|נועם|עידו|אייל|גיא|תומר|אסף|יואב|רועי|עמית|אמיר|ניר|אלון|שי|טל|יובל|אורי|אריאל|בן|מיכאל|אליעד|ישי|רז|עוז|עמרי|שחר|oren|elad|eran|ohad|danny|daniel|david|avi|ron|gil|omer|itai|jonathan|noam|ido|eyal|guy|tomer|asaf|yoav|roy|amit|amir|nir|alon|uri|ariel|ben|michael|james|john|josh|adam|sam|matt|tom|jack|josh|max|noah|ethan|liam|jacob)$/i;
+const WOMEN = /^(נוגה|מיכל|מורן|דנה|נועה|שירה|מאיה|יעל|רונית|תמר|הילה|ליאת|שרון|אורית|עדי|מירב|קרן|ענבל|רותם|ליאור|גלית|אפרת|סיגל|נטע|שני|רוני|הדס|לי|ליה|מור|אביגיל|עינב|יעלי|noga|michal|moran|dana|noa|shira|maya|yael|tamar|hila|liat|sharon|keren|inbal|neta|hadas|sarah|rachel|emma|olivia|sophie|chloe|jessica|emily|hannah|leah|rebecca|anna|kate|lisa|amy)$/i;
+const SURE_MAN = /^(אורן|אלעד|ערן|אוהד|משה|דוד|יונתן|עומר|אייל|תומר|אסף|יואב|ניר|אלון|יובל|עמרי|oren|elad|eran|ohad|david|jonathan|omer|eyal|james|john|adam|jack|noah|ethan|liam|jacob)$/i;
+export function genderOfName(name = '') {
+  const n = String(name).trim().split(/\s+/)[0] || '';
+  if (!n) return '';
+  if (WOMEN.test(n)) return 'woman';
+  if (MEN.test(n)) return SURE_MAN.test(n) || !/^(שי|טל|עדי|ליאור|רוני|שחר|גל|sam)$/i.test(n) ? 'man' : '';
+  if (/[\u0590-\u05FF]/.test(n) && /(ה|ית)$/.test(n) && n.length > 2) return 'woman';
+  return '';
+}
+// guessSeeking — who they look for, guessed from their gender (the person sees it marked "Yenta thinks" and fixes it)
+export const guessSeeking = (gender) => (gender === 'man' ? 'women' : gender === 'woman' ? 'men' : '');
 // formAnswerOf — the newest `📝 {…}` answer to this person, parsed: { tester, saved, guess, at, q }, or null
 export function formAnswerOf(rows, uid) {
   let best = null;
@@ -817,7 +832,7 @@ export const formRange = (age) => ({ ageMin: Math.max(18, age - 5), ageMax: Math
 // formOk — may this screen go on? Required screens need their answer; skippable ones always may
 export function formOk(id, a = {}) {
   switch (id) {
-    case 'name': return a.adult === true && !!String(a.name || '').trim();
+    case 'name': return !!String(a.name || '').trim(); // 18+ follows from the age (Oren, 9 Dec 2026: ask only what she cannot tell)
     case 'age': return AGE_OK(a.age);
     case 'who': return !!a.gender && !!a.seeking && (a.gender !== 'self' || !!String(a.genderSelf || '').trim());
     case 'range': return AGE_OK(a.ageMin) && AGE_OK(a.ageMax) && a.ageMin <= a.ageMax;

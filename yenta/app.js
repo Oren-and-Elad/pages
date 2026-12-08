@@ -1084,7 +1084,7 @@ function go(step) {
 $('fback').onclick = () => { if (fm.i === 0) closeForm(); else go(-1); };
 async function saveForm() {
   fm.saveId = 'sending';
-  try { fm.saveId = (await post(formLine({ ...fm.a, lang: LANG }))).id; } catch { fm.saveId = 'failed'; }
+  try { fm.saveId = (await post(formLine({ ...fm.a, adult: formOk('age', fm.a), lang: LANG }))).id; } catch { fm.saveId = 'failed'; }
   drawEndState();
 }
 function guessNote(keys, label) {
@@ -1103,7 +1103,7 @@ function opts(key, list, { two = false, auto = true, gender = fm.a.gender } = {}
     const b = fel('button', 'opt' + (String(fm.a[key]) === v ? ' on' : ''), formOptLabel(LANG, key === 'gender' || key === 'seeking' ? '' : key, v, gender));
     if (key === 'gender' || key === 'seeking') b.textContent = FT.who[key][v];
     b.type = 'button';
-    b.onclick = () => { fm.a[key] = v; touch(key); if (auto && !(key === 'area' && v === 'outside')) { drawForm(); clearTimeout(fm.adv); const at = fm.i; fm.adv = setTimeout(() => { if (fm.open && fm.i === at) go(1); }, 180); } else drawForm(); };
+    b.onclick = () => { fm.a[key] = v; touch(key); if (key === 'gender' || key === 'seeking') fm.whoSet = true; if (auto && !(key === 'area' && v === 'outside')) { drawForm(); clearTimeout(fm.adv); const at = fm.i; fm.adv = setTimeout(() => { if (fm.open && fm.i === at) go(1); }, 180); } else drawForm(); };
     box.append(b);
   }
   return box;
@@ -1128,27 +1128,30 @@ function drawForm() {
   const b = $('fbody'); b.textContent = '';
   const ok = formOk(sc.id, fm.a);
   if (sc.id === 'name') {
-    const lg = fel('div', 'opts two'); // v3: Hebrew or English, on the first screen; the page reloads in it, the answers wait
-    for (const v of FORM_CHOICES.lang) {
-      const lb = fel('button', 'opt' + (LANG === v ? ' on' : ''), FT.lang.o[v]); lb.type = 'button';
-      lb.onclick = () => { if (v === LANG) return; try { localStorage.setItem(LANG_KEY, v); sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ a: fm.a, i: fm.i, touched: fm.touched })); } catch { /* private mode */ } location.search = langSearch(location.search, v); };
-      lg.append(lb);
-    }
-    b.append(fel('div', 'fq', FT.lang.q), lg);
-    b.append(fel('div', 'fq', t.q));
+    // v3: the language is a small switch, not a question; the page reloads in it and the answers wait (FORM_DRAFT_KEY)
+    const other = LANG === 'he' ? 'en' : 'he';
+    const lb = fel('button', 'flang', FT.lang.o[other]); lb.type = 'button';
+    lb.onclick = () => { try { localStorage.setItem(LANG_KEY, other); sessionStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ a: fm.a, i: fm.i, touched: fm.touched })); } catch { /* private mode */ } location.search = langSearch(location.search, other); };
+    b.append(lb, fel('div', 'fq', t.q));
     const inp = fel('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = t.ph; inp.value = fm.a.name || ''; inp.autocomplete = 'given-name'; inp.dir = 'auto';
     const nx = goBtns({ ok });
-    inp.oninput = () => { fm.a.name = inp.value; touch('name'); nx.querySelector('.b1').disabled = !formOk('name', fm.a); };
-    const g = guessNote(['name'], fm.a.name); if (g) b.append(g);
-    const c = fel('label', 'chk'); const cb = fel('input'); cb.type = 'checkbox'; cb.checked = fm.a.adult === true;
-    cb.onchange = () => { fm.a.adult = cb.checked; fm.touched = true; nx.querySelector('.b1').disabled = !formOk('name', fm.a); };
-    c.append(cb, fel('span', '', fsay(t.adult)));
-    b.append(inp, c, nx);
+    const g = guessNote(['name'], fm.a.name);
+    // the gender (and so who they look for) follows the name until they choose it themselves (Oren, 9 Dec 2026)
+    const byName = () => { const gg = genderOfName(fm.a.name); if (!fm.whoSet) { fm.a.gender = gg || undefined; fm.a.seeking = guessSeeking(gg) || undefined; fm.guessed = [...fm.guessed.filter((k) => k !== 'gender' && k !== 'seeking'), ...(gg ? ['gender', 'seeking'] : [])]; } };
+    inp.oninput = () => { fm.a.name = inp.value; touch('name'); if (g) g.remove(); byName(); nx.querySelector('.b1').disabled = !formOk('name', fm.a); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter' && formOk('name', fm.a)) go(1); };
+    if (fm.a.name && !fm.a.gender) byName();
+    if (g) b.append(g);
+    b.append(inp, nx);
   } else if (sc.id === 'age') {
     b.append(fel('div', 'fq', t.q)); const g = guessNote(['age'], fm.a.age); if (g) b.append(g);
-    b.append(stepper('age'), goBtns({ ok }));
+    const inp = fel('input', 'big'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.maxLength = 2; inp.placeholder = '00'; inp.value = fm.a.age ?? ''; inp.autocomplete = 'off';
+    const nx = goBtns({ ok });
+    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ''); const n = parseInt(inp.value, 10); fm.a.age = Number.isInteger(n) ? n : undefined; fm.a.adult = formOk('age', fm.a); touch('age'); nx.querySelector('.b1').disabled = !formOk('age', fm.a); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter' && formOk('age', fm.a)) go(1); };
+    b.append(inp, nx); setTimeout(() => { if (fm.open && FORM_SCREENS[fm.i]?.id === 'age') inp.focus(); }, 50);
   } else if (sc.id === 'who') {
-    b.append(fel('div', 'fq', t.q)); const g = guessNote(['gender'], FT.who.gender[fm.a.gender]); if (g) b.append(g);
+    b.append(fel('div', 'fq', t.q)); const g = guessNote(['gender', 'seeking'], `${FT.who.gender[fm.a.gender] || ''}${fm.a.seeking ? ` · ${fsay(t.q2)} ${FT.who.seeking[fm.a.seeking]}` : ''}`); if (g) b.append(g);
     b.append(opts('gender', FORM_CHOICES.gender, { auto: false }));
     if (fm.a.gender === 'self') { const inp = fel('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = t.self; inp.value = fm.a.genderSelf || ''; inp.dir = 'auto'; inp.oninput = () => { fm.a.genderSelf = inp.value; $('fbody').querySelector('.go .b1').disabled = !formOk('who', fm.a); }; b.append(inp); }
     b.append(fel('div', 'fq', fsay(t.q2)), opts('seeking', FORM_CHOICES.seeking, { auto: false }), goBtns({ ok }));

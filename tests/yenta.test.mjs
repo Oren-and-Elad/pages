@@ -755,7 +755,7 @@ test('form: a guess starts the answers marked "Yenta thinks"; a saved form wins 
 
 test('form: each screen goes on only with its answer; skippable ones always; the range defaults to ±5 within 18-99', () => {
   assert.equal(Y.FORM_SCREENS.length, 15);
-  assert.equal(Y.formOk('name', { name: 'Dana' }), false, 'the 18+ box is needed');
+  assert.equal(Y.formOk('name', { name: 'Dana' }), true, '18+ now follows from the age (Oren, 9 Dec 2026)');
   assert.equal(Y.formOk('name', { name: ' ', adult: true }), false);
   assert.equal(Y.formOk('name', { name: 'Dana', adult: true }), true);
   assert.equal(Y.formOk('age', { age: 17 }), false);
@@ -848,4 +848,18 @@ test('yenta: a save the Mac confirmed becomes the saved form at once, so the not
   const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   const end = app.slice(app.indexOf('function drawEndState()'));
   assert.match(end.slice(0, 600), /s === 'ok' && fm\.savedFor !== fm\.saveId\) \{ fm\.savedFor = fm\.saveId; fm\.got = \{ \.\.\.\(fm\.got \|\| \{\}\), saved: \{ \.\.\.fm\.a \} \}/);
+});
+
+test('form v3.1 (Oren 9 Dec): the name screen needs only a name; 18+ follows from the age; the gender is guessed from the name', async () => {
+  const L = await import('../yenta/logic.mjs');
+  assert.equal(L.formOk('name', { name: 'אורן' }), true);
+  assert.equal(L.formOk('name', { name: '  ' }), false);
+  assert.equal(L.genderOfName('אורן'), 'man');
+  assert.equal(L.genderOfName('נוגה'), 'woman');
+  assert.equal(L.genderOfName('Sarah'), 'woman');
+  assert.equal(L.genderOfName('Oren'), 'man');
+  assert.equal(L.genderOfName('שי'), '');
+  assert.equal(L.guessSeeking('man'), 'women');
+  assert.equal(L.guessSeeking('woman'), 'men');
+  assert.equal(L.guessSeeking(''), '');
 });
