@@ -1207,6 +1207,7 @@ function drawForm() {
 function drawEndState() {
   const el = $('fsaved'); if (!el || !me) return;
   const s = fm.saveId === 'failed' ? 'bad' : formSaved(rows.b, me.user.uid, fm.saveId);
+  if (s === 'ok' && fm.savedFor !== fm.saveId) { fm.savedFor = fm.saveId; fm.got = { ...(fm.got || {}), saved: { ...fm.a } }; } // a save the Mac confirmed is the saved form at once: the notebook lists it, no wait for a new 📝 answer
   el.textContent = s === 'ok' ? FT.end.saved : s === 'bad' ? FT.end.bad : FT.end.saving;
   el.className = s === 'bad' ? 'note red' : 'note';
 }

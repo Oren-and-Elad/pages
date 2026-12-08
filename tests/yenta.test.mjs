@@ -843,3 +843,9 @@ test('form first in the app: the ask goes on a first visit too, the consent yes 
   assert.match(APP_JS, /consent: !!fm\.got\?\.consent, existing: !!fm\.got\?\.existing, seen: formSeen\(\)/);
   assert.match(APP_JS, /b\.append\(ph, none, add, file/, '"no photo for now" right under the photos, above the rules');
 });
+
+test('yenta: a save the Mac confirmed becomes the saved form at once, so the notebook lists its facts and the edit button', () => {
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  const end = app.slice(app.indexOf('function drawEndState()'));
+  assert.match(end.slice(0, 600), /s === 'ok' && fm\.savedFor !== fm\.saveId\) \{ fm\.savedFor = fm\.saveId; fm\.got = \{ \.\.\.\(fm\.got \|\| \{\}\), saved: \{ \.\.\.fm\.a \} \}/);
+});
