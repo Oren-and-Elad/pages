@@ -743,15 +743,17 @@ export const FORM_CHOICES = {
   stay: ['good', 'years', 'unsure'], status: ['single', 'divorced', 'separated', 'widowed'], kids: ['0', '1', '2', '3+'],
   wantKids: ['yes', 'no', 'maybe', 'enough'], jewish: ['secular', 'traditional', 'religious', 'other'],
   partnerJewish: ['yes', 'prefer', 'any'], smoking: ['no', 'sometimes', 'yes', 'cannabis'],
+  israeli: ['israeli', 'jewish', 'both'], lang: ['he', 'en'], // v3: open to an Israeli / a non-Israeli Jewish partner / both; the chosen language
 };
-const FORM_KEYS = ['adult', 'name', 'age', 'gender', 'genderSelf', 'seeking', 'ageMin', 'ageMax', 'area', 'stay', 'status', 'kids', 'wantKids', 'jewish', 'partnerJewish', 'smoking', 'hide', 'oneThing'];
+const FORM_KEYS = ['adult', 'name', 'age', 'gender', 'genderSelf', 'seeking', 'ageMin', 'ageMax', 'area', 'stay', 'status', 'kids', 'wantKids', 'jewish', 'partnerJewish', 'israeli', 'smoking', 'hide', 'oneThing', 'lang'];
 // FORM_SCREENS — the order of v2: 18+ and name; age; who and whom; age range; area; here for how long; status; kids now;
 // want kids; Jewish life; partner must be Jewish; smoking (skippable); photo, hide list, one thing (optional).
 export const FORM_SCREENS = [
   { id: 'name', kind: 'name' }, { id: 'age', kind: 'age' }, { id: 'who', kind: 'who' }, { id: 'range', kind: 'range' },
   { id: 'area', kind: 'choice', key: 'area' }, { id: 'stay', kind: 'choice', key: 'stay' }, { id: 'status', kind: 'choice', key: 'status' },
   { id: 'kids', kind: 'choice', key: 'kids' }, { id: 'wantKids', kind: 'choice', key: 'wantKids' }, { id: 'jewish', kind: 'choice', key: 'jewish' },
-  { id: 'partnerJewish', kind: 'choice', key: 'partnerJewish' }, { id: 'smoking', kind: 'choice', key: 'smoking', skip: true },
+  { id: 'partnerJewish', kind: 'choice', key: 'partnerJewish', key2: 'israeli' }, // v3: "open to: Israeli / non-Israeli Jewish / both" on the same screen
+  { id: 'smoking', kind: 'choice', key: 'smoking', skip: true },
   { id: 'photo', kind: 'photo', skip: true }, { id: 'hide', kind: 'text', key: 'hide', skip: true, max: 500 },
   { id: 'oneThing', kind: 'text', key: 'oneThing', skip: true, max: 400 },
 ];
@@ -798,7 +800,7 @@ export function formOk(id, a = {}) {
     case 'age': return AGE_OK(a.age);
     case 'who': return !!a.gender && !!a.seeking && (a.gender !== 'self' || !!String(a.genderSelf || '').trim());
     case 'range': return AGE_OK(a.ageMin) && AGE_OK(a.ageMax) && a.ageMin <= a.ageMax;
-    default: { const s = FORM_SCREENS.find((x) => x.id === id); return !s || !!s.skip || !!a[s.key]; }
+    default: { const s = FORM_SCREENS.find((x) => x.id === id); return !s || !!s.skip || (!!a[s.key] && (!s.key2 || !!a[s.key2])); }
   }
 }
 // formLine — the one save message: the known keys only, never a photo, under the relay's 2000 characters
@@ -812,9 +814,23 @@ export function formLine(a = {}) {
 export const gf = (x, gender) => (x && typeof x === 'object' ? (gender === 'man' ? x.m : gender === 'woman' ? x.f : x.n) ?? x.n : x);
 // partnerOf — the partner's word follows who they look for (men → he, women → she, both → both)
 export const partnerOf = (seeking) => (seeking === 'men' ? 'm' : seeking === 'women' ? 'f' : 'n');
+// partnerGender — the same, as the gender gf() reads (an option about the partner is worded by the partner's gender)
+export const partnerGender = (seeking) => ({ m: 'man', f: 'woman' })[partnerOf(seeking)] || '';
+// ---- v3 (the community decision, Oren 8 Dec 2026): every screen in Hebrew and English, picked on the first screen
+// (Hebrew by default). The pick is kept on the phone (LANG_KEY) and in the address (?lang=), and the page reloads in it,
+// so the whole app follows, not only the form; the answers so far wait in FORM_DRAFT_KEY (this tab only) and come back.
+export const LANG_KEY = 'yenta-lang';
+export const FORM_DRAFT_KEY = 'yenta-form-draft';
+// langSearch — the address's ?query with lang set to the pick (other parameters such as form=1 kept)
+export function langSearch(search, lang) {
+  const p = new URLSearchParams(String(search || '').replace(/^\?/, ''));
+  p.set('lang', lang === 'en' ? 'en' : 'he');
+  return `?${p.toString()}`;
+}
 export const FORM_TEXT = {
   he: {
     back: 'חזרה', next: 'המשך', skip: 'דילוג', thinks: 'ינטה חושבת ש:', right: 'נכון?', step: (i, n) => `${i} מתוך ${n}`,
+    lang: { q: 'שפה', o: { he: 'עברית', en: 'English' } },
     name: { say: 'נתחיל בקטנה. איך קוראים לך?', q: 'שם פרטי', ph: 'השם שלך', adult: 'אני בן/בת 18 ומעלה' },
     age: { say: 'ובאיזה גיל אנחנו?', q: 'גיל' },
     who: { say: 'ועכשיו: מי את/ה ואת מי מחפשים.', q: 'אני', q2: { m: 'מחפש', f: 'מחפשת', n: 'מחפש/ת' }, self: 'במילים שלי',
@@ -831,6 +847,7 @@ export const FORM_TEXT = {
     wantKids: { say: { m: 'ואתה רוצה ילדים?', f: 'ואת רוצה ילדים?', n: 'ואת/ה רוצה ילדים?' }, q: 'רוצה ילדים', o: { yes: 'כן', no: 'לא', maybe: 'אולי', enough: 'יש לי מספיק' } },
     jewish: { say: 'ואיך היהדות אצלך?', q: 'יהדות', o: { secular: { m: 'חילוני', f: 'חילונית', n: 'חילוני/ת' }, traditional: { m: 'מסורתי', f: 'מסורתית', n: 'מסורתי/ת' }, religious: { m: 'דתי', f: 'דתייה', n: 'דתי/ה' }, other: 'אחר' } },
     partnerJewish: { say: { m: 'הוא חייב להיות יהודי?', f: 'היא חייבת להיות יהודייה?', n: 'בן או בת הזוג חייבים להיות יהודים?' }, q: 'יהדות של בן/בת הזוג', o: { yes: 'כן, חובה', prefer: 'עדיף', any: 'לא משנה לי' } },
+    israeli: { q: { m: 'פתוח ל…', f: 'פתוחה ל…', n: 'פתוח/ה ל…' }, o: { israeli: { m: 'ישראלי', f: 'ישראלית', n: 'ישראלי/ת' }, jewish: { m: 'יהודי לא ישראלי', f: 'יהודייה לא ישראלית', n: 'יהודי/ה לא ישראלי/ת' }, both: 'שניהם' } },
     smoking: { say: 'שאלה קטנה על הרגלים. אפשר לדלג.', q: 'עישון', o: { no: 'לא', sometimes: 'לפעמים', yes: 'כן', cannabis: 'קנאביס' } },
     photo: { say: 'תמונה? לא חובה, אבל בלי תמונה ההצעות מגיעות לאט יותר.', q: 'תמונה (1-3)',
       rule: 'רואים תמונות רק מי שנתנו תמונה בעצמם. ההצעה מגיעה קודם בלי תמונה; התמונה רק אחרי "ספרי לי עוד", והשם רק אחרי ששניכם אמרתם כן.',
@@ -844,6 +861,7 @@ export const FORM_TEXT = {
   },
   en: {
     back: 'Back', next: 'Next', skip: 'Skip', thinks: 'Yenta thinks:', right: 'Right?', step: (i, n) => `${i} of ${n}`,
+    lang: { q: 'Language', o: { he: 'עברית', en: 'English' } },
     name: { say: "Let's start small. What's your name?", q: 'First name', ph: 'Your name', adult: "I'm 18 or older" },
     age: { say: 'And how old are we?', q: 'Age' },
     who: { say: 'Now: who you are, and who you are looking for.', q: 'I am', q2: 'Looking for', self: 'In my words',
@@ -858,6 +876,7 @@ export const FORM_TEXT = {
     wantKids: { say: 'And do you want kids?', q: 'Want kids', o: { yes: 'Yes', no: 'No', maybe: 'Maybe', enough: 'I have enough' } },
     jewish: { say: 'And how is Jewish life for you?', q: 'Jewish life', o: { secular: 'Secular', traditional: 'Traditional', religious: 'Religious', other: 'Other' } },
     partnerJewish: { say: { m: 'Must he be Jewish?', f: 'Must she be Jewish?', n: 'Must your partner be Jewish?' }, q: "Partner's Jewish life", o: { yes: 'Yes, a must', prefer: 'Preferably', any: "Doesn't matter" } },
+    israeli: { q: 'Open to', o: { israeli: 'An Israeli partner', jewish: 'A non-Israeli Jewish partner', both: 'Both' } },
     smoking: { say: 'A small one about habits. You can skip it.', q: 'Smoking', o: { no: 'No', sometimes: 'Sometimes', yes: 'Yes', cannabis: 'Cannabis' } },
     photo: { say: 'A photo? Not a must, but without one proposals come slower.', q: 'Photo (1-3)',
       rule: 'Only people who gave a photo see photos. A proposal comes first without one; the photo only after "tell me more", the name only after you both say yes.',

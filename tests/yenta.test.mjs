@@ -798,3 +798,17 @@ test('form: the page holds the interview and the permissions step while the form
   assert.match(PAGE_HTML, /<section id="form" hidden/);
   assert.match(PAGE_HTML, /body\.formon header button:not\(#out\)/);
 });
+
+test('form v3: the partner screen also asks "open to an Israeli / a non-Israeli Jewish partner", smoking still its own screen', async () => {
+  const L = await import('../yenta/logic.mjs');
+  const ids = L.FORM_SCREENS.map((s) => s.id);
+  assert.ok(ids.includes('smoking') && ids.indexOf('smoking') === ids.indexOf('partnerJewish') + 1);
+  const base = { partnerJewish: 'yes' };
+  assert.equal(L.formOk('partnerJewish', base), false);
+  assert.equal(L.formOk('partnerJewish', { ...base, israeli: 'both' }), true);
+  assert.equal(L.formOptLabel('he', 'israeli', 'israeli', L.partnerGender('women')), 'ישראלית');
+  assert.equal(L.formOptLabel('en', 'israeli', 'jewish', ''), 'A non-Israeli Jewish partner');
+  assert.match(L.formLine({ adult: true, israeli: 'both', lang: 'en' }), /"israeli":"both".*"lang":"en"/);
+  assert.equal(L.langSearch('?form=1', 'en'), '?form=1&lang=en');
+  assert.equal(L.langSearch('?form=1&lang=en', 'he'), '?form=1&lang=he');
+});
