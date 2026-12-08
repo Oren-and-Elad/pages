@@ -43,6 +43,10 @@
   .tr:not(:empty):before { content: "״"; } .tr:not(:empty):after { content: "״"; }
   .lab { font: 500 14px Heebo, sans-serif; color: var(--lab); text-align: center; }
   .live { display: inline-flex; align-items: center; gap: 5px; font: 800 13px Heebo, sans-serif; color: var(--red); }
+  /* the mic dot (8 Dec 2026): still in a quiet room, it grows softly while the mic hears the person */
+  #miclvl { --lvl: 0; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3f8f5a; vertical-align: middle;
+    margin-inline-start: 4px; opacity: calc(.35 + .65 * var(--lvl)); transform: scale(calc(.8 + .7 * var(--lvl))); transition: transform .15s ease-out, opacity .15s ease-out; }
+  #nbmeans { font-size: 13px; opacity: .75; margin: 2px 0 8px; }
   .live:before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
   /* screens */
   #in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px 24px 24px; text-align: center; }
@@ -261,7 +265,7 @@
     <div id="vnbar" hidden><div class="t" id="vnbart"></div><div class="packs" id="vnpacks"></div></div>
     <div class="face" id="face"></div>
     <div class="vnme" id="vnme" dir="auto" hidden></div>
-    <div class="lab" id="callinfo" hidden><span class="live" data-t="oncall"></span> · <span id="clock">0:00</span></div>
+    <div class="lab" id="callinfo" hidden><span class="live" data-t="oncall"></span> · <span id="clock">0:00</span> <i id="miclvl" role="img"></i></div>
     <div class="say" id="say" dir="auto"></div>
     <div class="vncall" id="vncall" hidden><b data-t="vnCallT"></b><span data-t="vnCallS"></span></div>
     <div class="vnbtns" id="vnbtns" hidden><button class="b1" id="vncallgo" type="button" data-t="vnCallGo"></button><button class="b2" id="vncallvn" type="button" data-t="vnCallVn"></button><button class="vnlater" id="vncalllater" type="button" data-t="vnLater"></button></div>
@@ -289,7 +293,7 @@
 </section>
 <section id="nb" hidden aria-labelledby="nbh">
   <div class="top"><div class="face" id="nbface"></div><h2 id="nbh" data-t="nbTitle"></h2><button id="nbback" type="button"></button></div>
-  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbwhy"></p><ul id="nblist"></ul><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
+  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbmeans"></p><p id="nbwhy"></p><ul id="nblist"></ul><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
 </section>
 <section id="gpt" hidden aria-labelledby="gpth">
   <div class="top"><div class="face" id="gface"></div><h2 id="gpth" data-t="gptTitle"></h2><button id="gptback" type="button"></button></div>

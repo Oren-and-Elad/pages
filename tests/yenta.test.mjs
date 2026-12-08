@@ -668,3 +668,34 @@ test('voice notes: his last note on the stage is cut at a word', () => {
   assert.ok(long.endsWith('מילה…') && long.length <= 90 + 12, long);
   assert.equal(Y.vnmeText(null), ''); assert.equal(Y.vnmeText({ clock: '0:01', text: ' ' }), '');
 });
+
+// ---- trust fixes (Oren, #mait, 8 Dec 2026; retro 2026-12-08-wapvah7k) ----
+test('redialOk: a dropped call that had started rings again, at most twice in 3 minutes; a person\'s end never', () => {
+  const now = 1_000_000;
+  assert.equal(Y.redialOk({ startedAt: now - 15_000, redials: [], now }), true); // the 6 Dec 07:46 drop after 15 s
+  assert.equal(Y.redialOk({ startedAt: now - 15_000, redials: [now - 60_000], now }), true);
+  assert.equal(Y.redialOk({ startedAt: now - 15_000, redials: [now - 60_000, now - 30_000], now }), false); // a dead network: no loop
+  assert.equal(Y.redialOk({ startedAt: now - 15_000, redials: [now - 400_000, now - 300_000], now }), true); // old redials expire
+  assert.equal(Y.redialOk({ startedAt: now - 2_000, now }), false); // never really started
+  assert.equal(Y.redialOk({ startedAt: 0, now }), false);
+  assert.equal(Y.redialOk({ byUser: true, startedAt: now - 15_000, now }), false);
+  assert.ok(Y.DROP_GRACE_MS >= 5000 && Y.DROP_GRACE_MS <= 15000);
+});
+test('micLevel: still in a quiet room, grows with a voice, never past 1', () => {
+  assert.equal(Y.micLevel(0), 0); assert.equal(Y.micLevel(3), 0); assert.equal(Y.micLevel(undefined), 0);
+  assert.ok(Y.micLevel(14) > 0.3 && Y.micLevel(14) < 0.7);
+  assert.equal(Y.micLevel(128), 1);
+});
+test('the notebook says in one line what its number means, in both languages', () => {
+  for (const l of ['he', 'en']) assert.ok(Y.TEXT[l].nbMeans.includes('6') && Y.TEXT[l].nbMeans.length < 120, l);
+  for (const l of ['he', 'en']) assert.ok(Y.TEXT[l].redial && Y.TEXT[l].hears, l);
+});
+const APP_JS = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+const PAGE_HTML = fs.readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
+test('the page: a disconnect gets a grace before it ends, a drop redials, the mic dot is fed, the pill explains itself', () => {
+  assert.ok(!/\['failed', 'closed', 'disconnected'\]\.includes\(pc\.connectionState\)\) hangUp\(true\)/.test(APP_JS)); // the old instant hang-up
+  assert.ok(/setTimeout\(\(\) => dropped\(p, 'disconnected'\), DROP_GRACE_MS\)/.test(APP_JS));
+  assert.ok(/redialOk\(\{ startedAt: p\.upAt/.test(APP_JS) && /liveCall\(callLine\)/.test(APP_JS));
+  assert.ok(/hearMe\(mic\)/.test(APP_JS) && /id="miclvl"/.test(PAGE_HTML));
+  assert.ok(/b\.title = T\.nbMeans/.test(APP_JS) && /id="nbmeans"/.test(PAGE_HTML));
+});
