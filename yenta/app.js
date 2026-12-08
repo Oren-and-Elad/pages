@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 
 const FIREBASE = {"apiKey":"AIzaSyBHs-CAjmEtccqlzAaQ0zpgEKv32RX76Ko","authDomain":"cleo2-1812b.firebaseapp.com","projectId":"cleo2-1812b","storageBucket":"cleo2-1812b.firebasestorage.app","messagingSenderId":"333138022489","appId":"1:333138022489:web:754cafbfba335a0f856148"};
@@ -22,6 +22,7 @@ const LANG = pickLang(location.search, navigator.language);
 const T = TEXT[LANG];
 if (LANG === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
+$('miclvl').setAttribute('aria-label', T.hears); $('miclvl').title = T.hears;
 document.querySelector('#in .invited').hidden = !inviteToken(location.search); // a personal invite link: say so before sign-in
 $('q').placeholder = T.placeholder;
 $('face0').innerHTML = yentaSvg('wink');
@@ -45,17 +46,30 @@ function setMood(m) {
 const live = { speaking: false, ended: false, waiting: false, consent: false, said: '' }; // what the call and the talk are doing now
 function showFace() { setMood(mood({ call: !!pc, speaking: live.speaking, waiting: live.waiting, consent: live.consent, ended: live.ended })); }
 // her mouth follows her voice: the level of the call's sound, read each frame while she speaks
-let meter = null;
+let meter = null; let micMeter = null;
+// analyse — one stream's level: peak() reads the loudest sample now (0..128)
+function analyse(stream) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  return { ctx, peak() { let p = 0; an.getByteTimeDomainData(buf); for (const v of buf) p = Math.max(p, Math.abs(v - 128)); return p; } };
+}
+// hearMe — the small dot beside the call clock grows while the mic hears the person (Oren, 8 Dec 2026): one element, soft
+function hearMe(stream) {
+  try {
+    micMeter = analyse(stream); const m = micMeter;
+    const tick = () => { if (micMeter !== m) return; $('miclvl').style.setProperty('--lvl', micLevel(m.peak()).toFixed(2)); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  } catch { micMeter = null; }
+}
 function listenTo(stream) {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const an = ctx.createAnalyser(); an.fftSize = 256; ctx.createMediaStreamSource(stream).connect(an);
-    const buf = new Uint8Array(an.fftSize); meter = { ctx, an, buf };
+    meter = analyse(stream);
     const tick = () => {
       if (!meter) return;
       const lips = $('face').querySelector('#lips');
       if (lips) {
-        let peak = 0; meter.an.getByteTimeDomainData(meter.buf); for (const v of meter.buf) peak = Math.max(peak, Math.abs(v - 128));
+        const peak = meter.peak();
         const open = live.speaking ? (peak > 3 ? Math.min(1, peak / 40) : 0.35 + 0.25 * Math.sin(performance.now() / 140)) : 0;
         lips.setAttribute('ry', (2 + open * 7).toFixed(1));
       }
@@ -64,7 +78,7 @@ function listenTo(stream) {
     requestAnimationFrame(tick);
   } catch { meter = null; }
 }
-function stopMeter() { try { meter?.ctx.close(); } catch { /* closed */ } meter = null; }
+function stopMeter() { for (const m of [meter, micMeter]) { try { m?.ctx.close(); } catch { /* closed */ } } meter = null; micMeter = null; $('miclvl').style.setProperty('--lvl', '0'); }
 // voice first: the big mic is the one action; "write instead" opens the same talk as text
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); $('stage').scrollTop = $('stage').scrollHeight; } };
 $('kbd').onclick = () => { vnCancel(); writing(true); }; // writing instead drops a recording in progress (nothing is sent)
@@ -266,20 +280,39 @@ function onEvent(e) {
   else if (e.type === 'conversation.item.input_audio_transcription.completed' && e.transcript) $('heard').textContent = e.transcript.trim();
   showFace();
 }
+// a dropped line (8 Dec 2026, retro wapvah7k): 'disconnected' gets DROP_GRACE_MS to heal by itself; 'failed', or the
+// grace running out, ends this call quietly (no rt-end) and rings again once (redialOk), and the server resumes the same
+// talk with no greeting. A data channel that closes while the line was up is an ordinary end (she or the timer hung up).
+const redials = []; let callLine = INTERVIEW_START;
+function dropped(p, why) {
+  clearTimeout(p.graceT); if (pc !== p) return;
+  const ok = redialOk({ startedAt: p.upAt || 0, redials });
+  tel('call', `drop:${why}${ok ? ':redial' : ''}`, { ok: false });
+  if (!ok) { hangUp(true); return; }
+  redials.push(Date.now()); hangUp(false); say(T.redial);
+  let n = 0; const again = () => { if (pc || live.ended) return; if ($('go').disabled && ++n < 60) { setTimeout(again, 300); return; } liveCall(callLine); };
+  setTimeout(again, 600);
+}
 async function call(key) {
   if (pc) return;
   if (!(await openMic())) return;
   live.ended = false;
   let step = 'pc', status = 0, code = '';
   try {
-    pc = new RTCPeerConnection();
+    const p = pc = new RTCPeerConnection();
     showCall(true); showFace();
     pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => say('הקישו כאן כדי לשמוע את ינטה · Tap to hear Yenta')); listenTo(e.streams[0]); };
-    pc.onconnectionstatechange = () => { if (pc && ['failed', 'closed', 'disconnected'].includes(pc.connectionState)) hangUp(true); };
-    pc.addTrack(mic.getAudioTracks()[0], mic);
+    pc.onconnectionstatechange = () => {
+      if (pc !== p) return; const st = p.connectionState;
+      if (st === 'connected') { clearTimeout(p.graceT); p.graceT = null; p.lost = false; p.upAt ||= Date.now(); }
+      else if (st === 'disconnected') { p.lost = true; if (!p.graceT) p.graceT = setTimeout(() => dropped(p, 'disconnected'), DROP_GRACE_MS); }
+      else if (st === 'failed') dropped(p, 'failed');
+      else if (st === 'closed') hangUp(true);
+    };
+    pc.addTrack(mic.getAudioTracks()[0], mic); hearMe(mic);
     const dc = pc.createDataChannel('oai-events');
     dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } onEvent(e); };
-    dc.onclose = () => hangUp(true);
+    dc.onclose = () => { if (pc !== p) return; if (p.lost) dropped(p, 'dc'); else hangUp(true); };
     step = 'offer'; const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
     step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/sdp' } });
     status = r.status;
@@ -315,7 +348,7 @@ async function sockCall({ url, rate, hello, frame, on }) {
     await ctx.resume();
     const out = ctx.createGain(); out.connect(ctx.destination);
     const dest = ctx.createMediaStreamDestination(); out.connect(dest);
-    pc = me2; showCall(true); showFace(); listenTo(dest.stream);
+    pc = me2; showCall(true); showFace(); listenTo(dest.stream); hearMe(mic);
     let playAt = 0; let ready = false; const srcs = new Set();
     const api = {
       play(b64) {
@@ -580,6 +613,7 @@ $('mic').onclick = async () => {
 async function liveCall(line = INTERVIEW_START) {
   if (pc || vn.state !== 'idle') return;
   if (!gate.passed) { runGate(() => liveCall(line)); return; }
+  callLine = line; // a dropped line rings again with the same kind of call
   say('');
   if (await openMic()) await send(line);
 }
@@ -869,7 +903,7 @@ function drawNb(items, waiting) {
   b.textContent = nbPill(c, LANG);
   b.style.setProperty('--nb', `${Math.round((100 * c.pages) / c.of)}%`);
   b.classList.toggle('full', c.ready);
-  b.setAttribute('aria-label', `${T.nb}: ${c.ready ? T.nbReady : T.nbOf(c.pages, c.of)}`);
+  b.setAttribute('aria-label', `${T.nb}: ${c.ready ? T.nbReady : T.nbOf(c.pages, c.of)}. ${T.nbMeans}`); b.title = T.nbMeans; // what the number means (Oren, 8 Dec 2026)
   drawNbScreen();
 }
 function drawNbScreen() {
@@ -877,6 +911,7 @@ function drawNbScreen() {
   const pages = $('nbpages'); pages.textContent = '';
   for (let i = 0; i < c.of; i++) { const d = document.createElement('i'); if (i < c.pages) d.className = 'on'; pages.appendChild(d); }
   $('nbcount').textContent = c.ready ? T.nbFull : T.nbOf(c.pages, c.of);
+  $('nbmeans').textContent = T.nbMeans;
   $('nbwhy').textContent = c.ready ? '' : (c.missing.length ? T.nbWhy : T.nbEmpty); $('nbwhy').hidden = c.ready;
   const ul = $('nblist'); ul.textContent = '';
   for (const m of c.missing) { const li = document.createElement('li'); li.dir = 'auto'; li.textContent = m; ul.appendChild(li); }
