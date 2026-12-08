@@ -229,7 +229,7 @@
   #form .ftop { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
   #form .fback { background: none; border: 0; color: var(--lab); font: 700 15px Heebo, sans-serif; padding: 6px 0; }
   #form .lab { color: var(--lab); font-size: 13px; }
-  #form .face { text-align: center; } #form .face svg { width: min(28vw, 110px); }
+  #form .face { text-align: center; }
   #form .say { margin: 6px 0 4px; text-align: center; }
   #form .fq { font: 800 14px Heebo, sans-serif; color: var(--lab); margin: 6px 0 2px; }
   #form .guess { font: 600 14px/1.4 Heebo, sans-serif; color: var(--red); background: #fff6; border: 1.5px dashed var(--mus); border-radius: 12px; padding: 6px 10px; }
@@ -244,7 +244,16 @@
   #form .rng { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; } #form .rng .step { gap: 8px; } #form .rng .step b { font-size: 34px; min-width: 50px; } #form .rng .step button { width: 44px; height: 44px; font-size: 22px; }
   #form .note { color: var(--lab); font: 500 14px/1.5 Heebo, sans-serif; } #form .note.red { color: var(--red); font-weight: 600; }
   #form .ph { display: flex; gap: 8px; justify-content: center; } #form .ph img, #form .ph span { width: 84px; height: 104px; border-radius: 12px; object-fit: cover; border: 2px dashed var(--lab); display: inline-flex; align-items: center; justify-content: center; color: var(--lab); font-size: 26px; }
-  #form .go { margin-top: auto; display: grid; gap: 8px; padding-top: 10px; } #form .go .b1, #form .go .b2 { width: 100%; } #form .go .b1:disabled { opacity: .45; }
+  /* 9 Dec 2026 (Oren): the button is always on screen (pinned to the bottom), the face and the question sit in the middle
+     of the free space, and a wide screen gets a bigger face and text instead of empty margins */
+  body.formon { max-width: min(100%, 680px); }
+  #form .face { margin-top: auto; } #form .face svg { width: min(34vw, 170px); }
+  #form .say { font-size: clamp(18px, 2.6vw, 24px); }
+  #form .flang { align-self: flex-end; background: none; border: 1.5px solid var(--ink); border-radius: 999px; padding: 3px 14px; font: 700 14px Heebo, sans-serif; color: var(--ink); }
+  #form input.big { width: 140px; align-self: center; text-align: center; font: 400 48px "Secular One", Heebo, sans-serif; padding: 6px; border-radius: 18px; }
+  #form input.big::placeholder { color: #d9cbb0; }
+  #form .go { margin-top: auto; position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom)); background: var(--cream); padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 12px -8px var(--cream); z-index: 2; display: grid; gap: 8px; }
+  #form .go .b1, #form .go .b2 { width: 100%; } #form .go .b1:disabled { opacity: .45; }
   #form .nbmini { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px; display: grid; gap: 6px; }
   #form .nbmini div { display: flex; justify-content: space-between; gap: 8px; font: 700 15px Heebo, sans-serif; } #form .nbmini div span { color: var(--lab); font-weight: 500; } #form .nbmini div.ok span { color: #2E7D4F; font-weight: 700; }
   #form .soon { color: var(--lab); font: 500 14px Heebo, sans-serif; text-align: center; opacity: .8; }
