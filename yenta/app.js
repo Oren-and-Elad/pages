@@ -1147,7 +1147,7 @@ function drawForm() {
     b.append(fel('div', 'fq', fsay(t.q)));
     const g = guessNote([sc.key], formOptLabel(LANG, sc.key, fm.a[sc.key], fm.a.gender)); if (g) b.append(g);
     b.append(opts(sc.key, FORM_CHOICES[sc.key], { two: ['kids', 'wantKids', 'smoking', 'status', 'jewish'].includes(sc.key) || sc.key === 'area', auto: !sc.key2 }));
-    if (sc.key2) { const pg = partnerGender(fm.a.seeking); b.append(fel('div', 'fq', gf(FT[sc.key2].q, pg)), opts(sc.key2, FORM_CHOICES[sc.key2], { auto: false, gender: pg })); }
+    if (sc.key2) { const pg = partnerGender(fm.a.seeking); b.append(fel('div', 'fq', fsay(FT[sc.key2].q)), opts(sc.key2, FORM_CHOICES[sc.key2], { auto: false, gender: pg })); }
     if (sc.key === 'area' && fm.a.area === 'outside') b.append(fel('div', 'note red', t.wait));
     if ((fm.a[sc.key] && (!sc.key2 || fm.a[sc.key2])) || sc.skip) b.append(goBtns({ ok, skip: sc.skip && !fm.a[sc.key] }));
   } else if (sc.id === 'photo') {
