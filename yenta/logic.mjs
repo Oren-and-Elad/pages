@@ -74,7 +74,7 @@ export function talk(rows, uid) {
   for (const x of [...hidden].sort((a, b) => a.at - b.at)) { const m = x.me && /^react:([A-Za-z0-9_-]{1,60}):(yes|no|maybe)$/.exec(x.text); if (m) reacted[m[1]] = m[2]; }
   out.sort((a, b) => a.at - b.at);
   // the notebook's ask and answer (no model call, a quick read) never make the talk wait, nor answer a real message
-  const all = [...out, ...hidden].filter((x) => !(x.me ? (x.text === NOTEBOOK || x.text === VN_KEY) : (NB_LINE.test(x.text.trim()) || VN_ONLY.test(x.text))));
+  const all = [...out, ...hidden].filter((x) => !(x.me ? (x.text === NOTEBOOK || x.text === VN_KEY || x.text === FORM_ASK || x.text.startsWith(FORM_PREFIX)) : (NB_LINE.test(x.text.trim()) || VN_ONLY.test(x.text) || FORM_LINE.test(x.text.trim()))));
   const lastMine = all.filter((x) => x.me).sort((a, b) => a.at - b.at).pop();
   const waiting = !!lastMine && !all.some((x) => !x.me && (x.q === lastMine.id || x.at > lastMine.at));
   return { items: out, waiting, reacted };
@@ -103,8 +103,8 @@ const RT_MARK = /\s*\[rt:(ek_[A-Za-z0-9_-]{8,200})\]/;
 // callKey — the one-use key in an answer, or ''.
 export const callKey = (text) => (RT_MARK.exec(String(text || '')) || [])[1] || '';
 // plumbing — a line the person never sees: the call id they sent, the end they sent, the server's "🎙️ ✓"; the push
-// subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓".
-export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE || r.text === WA_START || r.text === VN_KEY)) || (!r.me && (NB_LINE.test(String(r.text).trim()) || VN_ONLY.test(String(r.text)))) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
+// subscription the permissions step sends (`push-sub:{…}`) and the server's "🔔 ✓"; the short form's ask, save and `📝` answers.
+export const plumbing = (r) => (r.me && (r.text === ABOUT_ME || r.text === NOTEBOOK || r.text === NOMINATE || r.text === WA_START || r.text === VN_KEY || r.text === FORM_ASK || String(r.text).startsWith(FORM_PREFIX))) || (!r.me && (NB_LINE.test(String(r.text).trim()) || VN_ONLY.test(String(r.text)) || FORM_LINE.test(String(r.text).trim()))) || (r.me && /^(rt-(call:|end)|ph-call:|el-call:|push-sub:|push-err:|push-tel:|settings[?:]|invite:|feedback:|react:|nom:)/.test(r.text)) || (!r.me && (['🎙️ ✓', '🔔 ✓'].includes(r.text.trim()) || /^(⚙️|✉️) ✓/.test(r.text.trim())));
 // ---- the reaction to a match (Oren, #mait, 5 Dec 2026): the Mac ends every match message with `[match:<id>]`; the page
 // strips it and, while that match is Yenta's last line, draws three buttons. A tap sends `react:<id>:yes|no|maybe`
 // (plumbing, never shown); the Mac keeps the tap's words in the talk and, after a no or a maybe, asks one short question.
@@ -724,3 +724,150 @@ export function redialOk({ byUser = false, startedAt = 0, redials = [], now = Da
 // micLevel — the mic dot's size, 0..1, from the analyser's peak (0..128): quiet room 0, a normal voice about 0.5-1.
 // Softened (a square root) so a voice moves it clearly while the room's hum keeps it still.
 export const micLevel = (peak) => { const p = Math.max(0, Number(peak) || 0); return p < 4 ? 0 : Math.min(1, Math.sqrt((p - 4) / 40)); };
+
+// ---- the short form first (Oren's card, #mait, 8 Dec 2026; ~/god-work/mait/form-first.md, "v2 after Fable's review").
+// Approval stage: shown only to a person in tester mode (the Mac knows) or with ?form=1 in the address. One question a
+// screen, Yenta's face and a short line in her voice, big buttons, a thin progress line, back on every screen. The page
+// asks FORM_ASK (plumbing, never shown); the Mac answers `📝 {tester, saved, guess}` (proto/form-logic.mjs answerLine);
+// the answers go once, at the end, as `form:{json}` (validated on the Mac by formOf, answered `📝 ✓` or `📝 ✗`).
+// A guess from what Yenta already knows is marked "ינטה חושבת ש…" and saved only when the person goes through it.
+// Photos stay on the phone: nothing is uploaded (no storage service in the approval stage).
+export const FORM_ASK = '__form__';
+export const FORM_PREFIX = 'form:';
+export const FORM_LINE = /^📝 (\{[\s\S]*\}|✓|✗)\s*$/;
+export const formWanted = (search) => /(^\?|&)form=1(&|$)/.test(String(search || ''));
+// the choices (the Mac's form-logic.mjs CHOICES carries the same lists; a value outside them is refused there)
+export const FORM_CHOICES = {
+  gender: ['man', 'woman', 'self'], seeking: ['men', 'women', 'both'],
+  area: ['east', 'north', 'beaches', 'innerwest', 'cbd', 'hills', 'west', 'south', 'outside'],
+  stay: ['good', 'years', 'unsure'], status: ['single', 'divorced', 'separated', 'widowed'], kids: ['0', '1', '2', '3+'],
+  wantKids: ['yes', 'no', 'maybe', 'enough'], jewish: ['secular', 'traditional', 'religious', 'other'],
+  partnerJewish: ['yes', 'prefer', 'any'], smoking: ['no', 'sometimes', 'yes', 'cannabis'],
+};
+const FORM_KEYS = ['adult', 'name', 'age', 'gender', 'genderSelf', 'seeking', 'ageMin', 'ageMax', 'area', 'stay', 'status', 'kids', 'wantKids', 'jewish', 'partnerJewish', 'smoking', 'hide', 'oneThing'];
+// FORM_SCREENS — the order of v2: 18+ and name; age; who and whom; age range; area; here for how long; status; kids now;
+// want kids; Jewish life; partner must be Jewish; smoking (skippable); photo, hide list, one thing (optional).
+export const FORM_SCREENS = [
+  { id: 'name', kind: 'name' }, { id: 'age', kind: 'age' }, { id: 'who', kind: 'who' }, { id: 'range', kind: 'range' },
+  { id: 'area', kind: 'choice', key: 'area' }, { id: 'stay', kind: 'choice', key: 'stay' }, { id: 'status', kind: 'choice', key: 'status' },
+  { id: 'kids', kind: 'choice', key: 'kids' }, { id: 'wantKids', kind: 'choice', key: 'wantKids' }, { id: 'jewish', kind: 'choice', key: 'jewish' },
+  { id: 'partnerJewish', kind: 'choice', key: 'partnerJewish' }, { id: 'smoking', kind: 'choice', key: 'smoking', skip: true },
+  { id: 'photo', kind: 'photo', skip: true }, { id: 'hide', kind: 'text', key: 'hide', skip: true, max: 500 },
+  { id: 'oneThing', kind: 'text', key: 'oneThing', skip: true, max: 400 },
+];
+const AGE_OK = (n) => Number.isInteger(n) && n >= 18 && n <= 99;
+// formAnswerOf — the newest `📝 {…}` answer to this person, parsed: { tester, saved, guess, at, q }, or null
+export function formAnswerOf(rows, uid) {
+  let best = null;
+  for (const r of rows || []) {
+    if (!r || r.askerUid !== uid || typeof r.text !== 'string') continue;
+    const m = /^📝 (\{[\s\S]*\})\s*$/.exec(r.text.trim()); if (!m) continue;
+    const at = ms(r.createdAt); if (best && at < best.at) continue;
+    try { const j = JSON.parse(m[1]); best = { tester: j.tester === true, saved: j.saved && typeof j.saved === 'object' ? j.saved : null, guess: j.guess && typeof j.guess === 'object' ? j.guess : {}, at, q: r.questionId || '' }; } catch { /* skip */ }
+  }
+  return best;
+}
+// formSaved — the Mac's answer to one save (by the save message's id): 'ok', 'bad' or '' while none yet
+export function formSaved(rows, uid, id) {
+  if (!id) return '';
+  const r = (rows || []).find((x) => x && x.askerUid === uid && x.questionId === id && typeof x.text === 'string' && /^📝 [✓✗]/.test(x.text.trim()));
+  return r ? (r.text.trim() === '📝 ✓' ? 'ok' : 'bad') : '';
+}
+// formShow — open the form? With ?form=1 always (the director's approval link); for a tester once, until it is saved
+export const formShow = ({ url = false, tester = false, saved = null, dismissed = false } = {}) => !dismissed && (url || (tester && !saved));
+// formStart — the answers to start from: what was saved, else Yenta's guess (those keys are marked `guessed`)
+export function formStart({ saved = null, guess = {} } = {}) {
+  const a = {}; const guessed = [];
+  const src = saved || guess || {};
+  for (const k of FORM_KEYS) {
+    const v = src[k];
+    if (v == null || v === '') continue;
+    if (FORM_CHOICES[k] && !FORM_CHOICES[k].includes(String(v))) continue;
+    if (['age', 'ageMin', 'ageMax'].includes(k) && !AGE_OK(Number(v))) continue;
+    a[k] = ['age', 'ageMin', 'ageMax'].includes(k) ? Number(v) : (k === 'adult' ? v === true : String(v));
+    if (!saved && k !== 'adult') guessed.push(k);
+  }
+  return { a, guessed };
+}
+// formRange — the default age range once the age is known: ±5, kept within 18-99
+export const formRange = (age) => ({ ageMin: Math.max(18, age - 5), ageMax: Math.min(99, age + 5) });
+// formOk — may this screen go on? Required screens need their answer; skippable ones always may
+export function formOk(id, a = {}) {
+  switch (id) {
+    case 'name': return a.adult === true && !!String(a.name || '').trim();
+    case 'age': return AGE_OK(a.age);
+    case 'who': return !!a.gender && !!a.seeking && (a.gender !== 'self' || !!String(a.genderSelf || '').trim());
+    case 'range': return AGE_OK(a.ageMin) && AGE_OK(a.ageMax) && a.ageMin <= a.ageMax;
+    default: { const s = FORM_SCREENS.find((x) => x.id === id); return !s || !!s.skip || !!a[s.key]; }
+  }
+}
+// formLine — the one save message: the known keys only, never a photo, under the relay's 2000 characters
+export function formLine(a = {}) {
+  const o = {};
+  for (const k of FORM_KEYS) { const v = a[k]; if (v == null || v === '') continue; o[k] = typeof v === 'string' ? v.trim().slice(0, { name: 40, genderSelf: 40, hide: 500, oneThing: 400 }[k] || 20) : v; }
+  if (o.gender !== 'self') delete o.genderSelf;
+  return (FORM_PREFIX + JSON.stringify(o)).slice(0, TEXT_MAX);
+}
+// gf — a line in the person's gender: { m, f, n } picks by the form's answer (n, the slash form, before it is known)
+export const gf = (x, gender) => (x && typeof x === 'object' ? (gender === 'man' ? x.m : gender === 'woman' ? x.f : x.n) ?? x.n : x);
+// partnerOf — the partner's word follows who they look for (men → he, women → she, both → both)
+export const partnerOf = (seeking) => (seeking === 'men' ? 'm' : seeking === 'women' ? 'f' : 'n');
+export const FORM_TEXT = {
+  he: {
+    back: 'חזרה', next: 'המשך', skip: 'דילוג', thinks: 'ינטה חושבת ש:', right: 'נכון?', step: (i, n) => `${i} מתוך ${n}`,
+    name: { say: 'נתחיל בקטנה. איך קוראים לך?', q: 'שם פרטי', ph: 'השם שלך', adult: 'אני בן/בת 18 ומעלה' },
+    age: { say: 'ובאיזה גיל אנחנו?', q: 'גיל' },
+    who: { say: 'ועכשיו: מי את/ה ואת מי מחפשים.', q: 'אני', q2: { m: 'מחפש', f: 'מחפשת', n: 'מחפש/ת' }, self: 'במילים שלי',
+      gender: { man: 'גבר', woman: 'אישה', self: 'אתאר בעצמי' }, seeking: { men: 'גברים', women: 'נשים', both: 'שניהם' } },
+    range: { say: { m: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.', f: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.', n: 'איזה טווח גילים מתאים לך? אפשר לשנות אחר כך.' }, q: 'טווח גילים', from: 'מגיל', to: 'עד גיל' },
+    area: { say: { m: 'איפה אתה גר?', f: 'איפה את גרה?', n: 'איפה את/ה גר/ה?' }, q: 'אזור בסידני',
+      o: { east: 'Eastern Suburbs', north: 'North Shore', beaches: 'Northern Beaches', innerwest: 'Inner West', cbd: 'העיר (CBD)', hills: 'Hills', west: 'מערב סידני', south: 'דרום סידני', outside: 'מחוץ לסידני' },
+      wait: 'עוד אין לי אולם מחוץ לסידני. אשים אותך ברשימת המתנה, מחוץ לאולם, ואגיד לך כשייפתח אצלך.' },
+    stay: { say: { m: 'ואתה פה כדי להישאר?', f: 'ואת פה כדי להישאר?', n: 'ואת/ה פה כדי להישאר?' }, q: 'בסידני',
+      o: { good: 'לתמיד', years: 'לכמה שנים', unsure: { m: 'עוד לא יודע', f: 'עוד לא יודעת', n: 'עוד לא יודע/ת' } } },
+    status: { say: 'ומה המצב כרגע?', q: 'מצב משפחתי',
+      o: { single: { m: 'רווק', f: 'רווקה', n: 'רווק/ה' }, divorced: { m: 'גרוש', f: 'גרושה', n: 'גרוש/ה' }, separated: { m: 'פרוד', f: 'פרודה', n: 'פרוד/ה' }, widowed: { m: 'אלמן', f: 'אלמנה', n: 'אלמן/ה' } } },
+    kids: { say: 'יש ילדים?', q: 'ילדים היום', o: { 0: 'אין', 1: '1', 2: '2', '3+': '3 ומעלה' } },
+    wantKids: { say: { m: 'ואתה רוצה ילדים?', f: 'ואת רוצה ילדים?', n: 'ואת/ה רוצה ילדים?' }, q: 'רוצה ילדים', o: { yes: 'כן', no: 'לא', maybe: 'אולי', enough: 'יש לי מספיק' } },
+    jewish: { say: 'ואיך היהדות אצלך?', q: 'יהדות', o: { secular: { m: 'חילוני', f: 'חילונית', n: 'חילוני/ת' }, traditional: { m: 'מסורתי', f: 'מסורתית', n: 'מסורתי/ת' }, religious: { m: 'דתי', f: 'דתייה', n: 'דתי/ה' }, other: 'אחר' } },
+    partnerJewish: { say: { m: 'הוא חייב להיות יהודי?', f: 'היא חייבת להיות יהודייה?', n: 'בן או בת הזוג חייבים להיות יהודים?' }, q: 'יהדות של בן/בת הזוג', o: { yes: 'כן, חובה', prefer: 'עדיף', any: 'לא משנה לי' } },
+    smoking: { say: 'שאלה קטנה על הרגלים. אפשר לדלג.', q: 'עישון', o: { no: 'לא', sometimes: 'לפעמים', yes: 'כן', cannabis: 'קנאביס' } },
+    photo: { say: 'תמונה? לא חובה, אבל בלי תמונה ההצעות מגיעות לאט יותר.', q: 'תמונה (1-3)',
+      rule: 'רואים תמונות רק מי שנתנו תמונה בעצמם. ההצעה מגיעה קודם בלי תמונה; התמונה רק אחרי "ספרי לי עוד", והשם רק אחרי ששניכם אמרתם כן.',
+      agree: { m: 'אני מסכים שינטה תראה את התמונה שלי כך, רק למי שהיא מציעה לי', f: 'אני מסכימה שינטה תראה את התמונה שלי כך, רק למי שהיא מציעה לי', n: 'אני מסכים/ה שינטה תראה את התמונה שלי כך, רק למי שהיא מציעה לי' },
+      add: '📷 להוסיף תמונה', none: 'בלי תמונה בינתיים', test: 'בגרסת הבדיקה התמונה נשארת בטלפון ולא נשמרת.' },
+    hide: { say: 'יש מישהו שאסור שיראה אותך כאן? אקס, בוס, בן דוד. לא חובה.', q: 'לא להציג אותי ל…', ph: 'שמות או מספרי טלפון, אחד בשורה', note: 'רק ינטה רואה את זה. אף אחד לא יודע שהוא ברשימה.' },
+    oneThing: { say: { m: 'ואחרון: דבר אחד שכדאי שאדע עליך?', f: 'ואחרון: דבר אחד שכדאי שאדע עלייך?', n: 'ואחרון: דבר אחד שכדאי שאדע עליך?' }, q: 'דבר אחד עליי', ph: 'משפט אחד, מה שבא', voice: '🎙️ הודעה קולית של 30 שניות: בקרוב', done: 'סיום' },
+    end: { say: 'אני מכירה את הבסיס, עוד לא אותך.', more: { m: 'עכשיו הכי שווה 5 דקות איתי על מה שלא נכנס לטופס: מי אתה ומה הלב רוצה.', f: 'עכשיו הכי שווה 5 דקות איתי על מה שלא נכנס לטופס: מי את ומה הלב רוצה.', n: 'עכשיו הכי שווה 5 דקות איתי על מה שלא נכנס לטופס: מי את/ה ומה הלב רוצה.' },
+      basics: 'הבסיס', basicsOk: 'מהטופס ✓', heart: 'האופי והלב', heartHow: 'רק שיחה ממלאת', talk: '🎙️ לדבר 5 דקות עכשיו', later: 'הודעה קולית אחר כך',
+      saving: 'שומרת…', saved: 'נשמר ✓', bad: 'לא הצלחתי לשמור. אפשר לחזור ולנסות שוב.', wait: 'את/ה ברשימת ההמתנה: עוד אין לי אולם מחוץ לסידני.' },
+  },
+  en: {
+    back: 'Back', next: 'Next', skip: 'Skip', thinks: 'Yenta thinks:', right: 'Right?', step: (i, n) => `${i} of ${n}`,
+    name: { say: "Let's start small. What's your name?", q: 'First name', ph: 'Your name', adult: "I'm 18 or older" },
+    age: { say: 'And how old are we?', q: 'Age' },
+    who: { say: 'Now: who you are, and who you are looking for.', q: 'I am', q2: 'Looking for', self: 'In my words',
+      gender: { man: 'A man', woman: 'A woman', self: "I'll describe it" }, seeking: { men: 'Men', women: 'Women', both: 'Both' } },
+    range: { say: 'What age range suits you? You can change it later.', q: 'Age range', from: 'From', to: 'To' },
+    area: { say: 'Where do you live?', q: 'Area in Sydney',
+      o: { east: 'Eastern Suburbs', north: 'North Shore', beaches: 'Northern Beaches', innerwest: 'Inner West', cbd: 'CBD', hills: 'Hills', west: 'Western Sydney', south: 'South Sydney', outside: 'Outside Sydney' },
+      wait: "I don't have a hall outside Sydney yet. I'll put you on the waitlist, outside the hall, and tell you when it opens near you." },
+    stay: { say: 'And are you here to stay?', q: 'In Sydney', o: { good: 'For good', years: 'For a few years', unsure: 'Not sure yet' } },
+    status: { say: "And what's the situation now?", q: 'Status', o: { single: 'Single', divorced: 'Divorced', separated: 'Separated', widowed: 'Widowed' } },
+    kids: { say: 'Any kids?', q: 'Kids now', o: { 0: 'None', 1: '1', 2: '2', '3+': '3 or more' } },
+    wantKids: { say: 'And do you want kids?', q: 'Want kids', o: { yes: 'Yes', no: 'No', maybe: 'Maybe', enough: 'I have enough' } },
+    jewish: { say: 'And how is Jewish life for you?', q: 'Jewish life', o: { secular: 'Secular', traditional: 'Traditional', religious: 'Religious', other: 'Other' } },
+    partnerJewish: { say: { m: 'Must he be Jewish?', f: 'Must she be Jewish?', n: 'Must your partner be Jewish?' }, q: "Partner's Jewish life", o: { yes: 'Yes, a must', prefer: 'Preferably', any: "Doesn't matter" } },
+    smoking: { say: 'A small one about habits. You can skip it.', q: 'Smoking', o: { no: 'No', sometimes: 'Sometimes', yes: 'Yes', cannabis: 'Cannabis' } },
+    photo: { say: 'A photo? Not a must, but without one proposals come slower.', q: 'Photo (1-3)',
+      rule: 'Only people who gave a photo see photos. A proposal comes first without one; the photo only after "tell me more", the name only after you both say yes.',
+      agree: 'I agree Yenta shows my photo this way, only to people she proposes to me', add: '📷 Add a photo', none: 'No photo for now', test: 'In the test version the photo stays on your phone and is not saved.' },
+    hide: { say: 'Anyone who must not see you here? An ex, a boss, a cousin. Not a must.', q: "Don't show me to…", ph: 'Names or phone numbers, one a line', note: 'Only Yenta sees this. Nobody knows they are on it.' },
+    oneThing: { say: 'Last one: one thing I should know about you?', q: 'One thing about me', ph: 'One line, whatever comes', voice: '🎙️ A 30-second voice note: soon', done: 'Done' },
+    end: { say: "I know the basics. Not you yet.", more: "Now the best thing is 5 minutes with me on what a form can't hold: who you are and what your heart wants.",
+      basics: 'The basics', basicsOk: 'from the form ✓', heart: 'Character and heart', heartHow: 'only a talk fills it', talk: '🎙️ Talk 5 minutes now', later: 'A voice note later',
+      saving: 'Saving…', saved: 'Saved ✓', bad: "I couldn't save it. Go back and try again.", wait: "You're on the waitlist: no hall outside Sydney yet." },
+  },
+};
+// formOptLabel — one option's words, in the person's gender
+export const formOptLabel = (lang, key, v, gender) => gf(FORM_TEXT[lang === 'en' ? 'en' : 'he'][key]?.o?.[v] ?? v, gender);

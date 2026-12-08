@@ -699,3 +699,102 @@ test('the page: a disconnect gets a grace before it ends, a drop redials, the mi
   assert.ok(/hearMe\(mic\)/.test(APP_JS) && /id="miclvl"/.test(PAGE_HTML));
   assert.ok(/b\.title = T\.nbMeans/.test(APP_JS) && /id="nbmeans"/.test(PAGE_HTML));
 });
+
+// ---- the short form first (Oren's card, #mait, 8 Dec 2026; form-first.md v2) ----
+test('form: shown only with ?form=1 or to a tester with nothing saved; never after it is closed', () => {
+  assert.equal(Y.formWanted('?form=1'), true);
+  assert.equal(Y.formWanted('?lang=en&form=1'), true);
+  assert.equal(Y.formWanted('?form=10'), false);
+  assert.equal(Y.formWanted(''), false);
+  assert.equal(Y.formShow({ url: true }), true);
+  assert.equal(Y.formShow({ tester: true, saved: null }), true);
+  assert.equal(Y.formShow({ tester: true, saved: { name: 'x' } }), false);
+  assert.equal(Y.formShow({ tester: false }), false, 'a regular person never meets it');
+  assert.equal(Y.formShow({ url: true, dismissed: true }), false);
+});
+
+test('form: the ask, the save and the answers are plumbing — never shown, never make the talk wait', () => {
+  assert.equal(Y.plumbing({ me: true, text: Y.FORM_ASK }), true);
+  assert.equal(Y.plumbing({ me: true, text: 'form:{"adult":true}' }), true);
+  assert.equal(Y.plumbing({ me: false, text: '📝 ✓' }), true);
+  assert.equal(Y.plumbing({ me: false, text: '📝 {"tester":true,"saved":null,"guess":{}}' }), true);
+  assert.equal(Y.plumbing({ me: false, text: '📝 a note about you' }), false, 'a real line with the emoji stays');
+  const rows = [
+    { id: 'q1', text: 'hi', fromUid: 'u1', createdAt: 1 }, { id: 'a1', text: 'hello', askerUid: 'u1', questionId: 'q1', createdAt: 2 },
+    { id: 'f1', text: Y.FORM_ASK, fromUid: 'u1', createdAt: 3 },
+  ];
+  const t = Y.talk(rows, 'u1');
+  assert.equal(t.waiting, false);
+  assert.equal(t.items.length, 2);
+});
+
+test('form: the Mac\'s answer is read for this person only, newest wins; a save answer by its id', () => {
+  const rows = [
+    { id: 'b1', text: '📝 {"tester":false,"saved":null,"guess":{}}', askerUid: 'u1', questionId: 'f0', createdAt: 1 },
+    { id: 'b2', text: '📝 {"tester":true,"saved":null,"guess":{"name":"Dana","age":34}}', askerUid: 'u1', questionId: 'f1', createdAt: 2 },
+    { id: 'b3', text: '📝 {"tester":true}', askerUid: 'u2', createdAt: 3 },
+    { id: 'b4', text: '📝 ✓', askerUid: 'u1', questionId: 's1', createdAt: 4 },
+  ];
+  const a = Y.formAnswerOf(rows, 'u1');
+  assert.equal(a.tester, true); assert.equal(a.guess.name, 'Dana'); assert.equal(a.q, 'f1');
+  assert.equal(Y.formAnswerOf(rows, 'u3'), null);
+  assert.equal(Y.formSaved(rows, 'u1', 's1'), 'ok');
+  assert.equal(Y.formSaved(rows, 'u1', 's2'), '');
+  assert.equal(Y.formSaved([{ text: '📝 ✗', askerUid: 'u1', questionId: 's2' }], 'u1', 's2'), 'bad');
+});
+
+test('form: a guess starts the answers marked "Yenta thinks"; a saved form wins and is not marked; bad values dropped', () => {
+  const g = Y.formStart({ guess: { name: 'Dana', age: 34, ageMin: 29, ageMax: 39, area: 'mars', smoking: 'no' } });
+  assert.deepEqual(g.a, { name: 'Dana', age: 34, ageMin: 29, ageMax: 39, smoking: 'no' });
+  assert.deepEqual(g.guessed.sort(), ['age', 'ageMax', 'ageMin', 'name', 'smoking']);
+  const s = Y.formStart({ saved: { adult: true, name: 'Dana', area: 'east' }, guess: { name: 'Other' } });
+  assert.deepEqual(s.a, { adult: true, name: 'Dana', area: 'east' });
+  assert.deepEqual(s.guessed, []);
+  assert.equal(Y.formStart({ guess: { age: 12 } }).a.age, undefined);
+});
+
+test('form: each screen goes on only with its answer; skippable ones always; the range defaults to ±5 within 18-99', () => {
+  assert.equal(Y.FORM_SCREENS.length, 15);
+  assert.equal(Y.formOk('name', { name: 'Dana' }), false, 'the 18+ box is needed');
+  assert.equal(Y.formOk('name', { name: ' ', adult: true }), false);
+  assert.equal(Y.formOk('name', { name: 'Dana', adult: true }), true);
+  assert.equal(Y.formOk('age', { age: 17 }), false);
+  assert.equal(Y.formOk('who', { gender: 'self', seeking: 'men' }), false);
+  assert.equal(Y.formOk('who', { gender: 'self', genderSelf: 'nb', seeking: 'men' }), true);
+  assert.equal(Y.formOk('range', { ageMin: 40, ageMax: 30 }), false);
+  assert.equal(Y.formOk('area', {}), false);
+  for (const id of ['smoking', 'photo', 'hide', 'oneThing']) assert.equal(Y.formOk(id, {}), true, id);
+  assert.deepEqual(Y.formRange(20), { ageMin: 18, ageMax: 25 });
+  assert.deepEqual(Y.formRange(97), { ageMin: 92, ageMax: 99 });
+});
+
+test('form: the save line holds the known keys only, capped, never a photo; genderSelf only for "self"', () => {
+  const l = Y.formLine({ adult: true, name: 'Dana', gender: 'woman', genderSelf: 'x', photo: 'blob:abc', hide: 'z'.repeat(900), age: 34 });
+  assert.ok(l.startsWith(Y.FORM_PREFIX));
+  const o = JSON.parse(l.slice(Y.FORM_PREFIX.length));
+  assert.equal(o.photo, undefined); assert.equal(o.genderSelf, undefined); assert.equal(o.hide.length, 500); assert.equal(o.age, 34);
+  assert.ok(l.length <= Y.TEXT_MAX);
+});
+
+test('form: her lines in the person\'s gender; the partner question follows who they look for; every choice has words', () => {
+  assert.equal(Y.gf({ m: 'אתה', f: 'את', n: 'את/ה' }, 'man'), 'אתה');
+  assert.equal(Y.gf({ m: 'אתה', f: 'את', n: 'את/ה' }, 'woman'), 'את');
+  assert.equal(Y.gf({ m: 'אתה', f: 'את', n: 'את/ה' }, undefined), 'את/ה');
+  assert.equal(Y.gf('plain', 'man'), 'plain');
+  assert.equal(Y.partnerOf('women'), 'f');
+  for (const lang of ['he', 'en']) for (const [k, list] of Object.entries(Y.FORM_CHOICES)) {
+    if (k === 'gender' || k === 'seeking') { for (const v of list) assert.ok(Y.FORM_TEXT[lang].who[k][v], `${lang} ${k} ${v}`); continue; }
+    for (const v of list) assert.notEqual(Y.formOptLabel(lang, k, v, 'woman'), v === '1' || v === '2' ? '' : v, `${lang} ${k} ${v}`);
+  }
+  assert.equal(Y.formOptLabel('he', 'status', 'single', 'woman'), 'רווקה');
+});
+
+test('form: the page holds the interview and the permissions step while the form is open; photos never leave the phone', () => {
+  assert.match(APP_JS, /if \(!fm\.open && !opened && !waiting && opensInInterview\(/);
+  assert.match(APP_JS, /if \(!fm\.open && !gate\.passed && !gate\.busy/);
+  assert.match(APP_JS, /if \(!fm\.asked && \(FORM_URL \|\| items\.length\)\)/, 'a first visit (no talk yet) is never asked unless ?form=1');
+  assert.doesNotMatch(APP_JS.slice(APP_JS.indexOf('the short form first')), /uploadBytes|storage|fetch\(/);
+  assert.match(APP_JS, /sc\.key === 'partnerJewish' \? t\.say\[partnerOf\(fm\.a\.seeking\)\]/, 'a woman looking for men is asked about him');
+  assert.match(PAGE_HTML, /<section id="form" hidden/);
+  assert.match(PAGE_HTML, /body\.formon header button:not\(#out\)/);
+});
