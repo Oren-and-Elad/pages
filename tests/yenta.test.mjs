@@ -758,13 +758,14 @@ test('form: each screen goes on only with its answer; skippable ones always; the
   assert.equal(Y.formOk('name', { name: 'Dana' }), true, '18+ now follows from the age (Oren, 9 Dec 2026)');
   assert.equal(Y.formOk('name', { name: ' ', adult: true }), false);
   assert.equal(Y.formOk('name', { name: 'Dana', adult: true }), true);
-  assert.equal(Y.formOk('age', { age: 17 }), false);
+  assert.equal(Y.formOk('age', { age: 20 }), false, 'Yenta is 21+ (Oren, 9 Dec 2026)');
+  assert.equal(Y.formOk('age', { age: 21 }), true);
   assert.equal(Y.formOk('who', { gender: 'self', seeking: 'men' }), false);
   assert.equal(Y.formOk('who', { gender: 'self', genderSelf: 'nb', seeking: 'men' }), true);
   assert.equal(Y.formOk('range', { ageMin: 40, ageMax: 30 }), false);
   assert.equal(Y.formOk('area', {}), false);
   for (const id of ['smoking', 'photo', 'hide', 'oneThing']) assert.equal(Y.formOk(id, {}), true, id);
-  assert.deepEqual(Y.formRange(20), { ageMin: 18, ageMax: 25 });
+  assert.deepEqual(Y.formRange(23), { ageMin: 21, ageMax: 28 });
   assert.deepEqual(Y.formRange(97), { ageMin: 92, ageMax: 99 });
 });
 
