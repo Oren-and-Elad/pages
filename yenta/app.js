@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -191,6 +191,7 @@ function draw() {
   // stage, during the call and after it, until he answers it; every match is on the "matches" screen
   $('react').hidden = true;
   drawStageCard(live.consent ? null : stageMatch(items, reacted)); drawMatchBtn(); drawMatches();
+  drawReveal(revealDue(stageMatch(items, reacted), revealSeen(), { call: !!pc, busy: live.consent || waiting || fm.open || !$('perm').hidden }));
   $('mic').hidden = $('miclbl').hidden = live.consent;
   $('datebtn').hidden = live.consent || !!pc;
   const nomId = !waiting && !pc ? (items.filter((x) => !x.me).pop()?.nom || '') : ''; // a nominee's first screen: the friend's words, three choices
@@ -815,6 +816,27 @@ function drawStageCard(m) {
   box.dataset.k = k; box.textContent = ''; box.hidden = !m;
   if (m) { box.appendChild(matchCard(m)); tel('screen', 'match-card'); }
 }
+// the reveal (Oren, #mait, 10 Dec 2026): a new match opens on its own screen, Yenta proud on top, the card whole and big,
+// the three answers in reach; "later" or an answer closes it for good on this phone, and the card stays on the stage
+const revealSeen = () => { try { return JSON.parse(localStorage.getItem(`${REVEAL_KEY}:${me?.user?.uid}`) || '[]'); } catch { return []; } };
+function revealDone(id) {
+  const k = `${REVEAL_KEY}:${me?.user?.uid}`; const s = revealSeen();
+  if (id && !s.includes(id)) { s.push(id); try { localStorage.setItem(k, JSON.stringify(s.slice(-50))); } catch { /* full */ } }
+  drawReveal(null);
+}
+function drawReveal(m) {
+  const box = $('reveal'); const k = cardKey(m);
+  if (box.dataset.k === k) return;
+  box.dataset.k = k; box.hidden = !m;
+  const card = $('rvcard'); card.textContent = '';
+  if (!m) return;
+  const c = matchCard(m); c.classList.add('big');
+  c.querySelectorAll('.btns button').forEach((b) => b.addEventListener('click', () => revealDone(m.id)));
+  card.appendChild(c);
+  $('rvlater').onclick = () => { tel('reveal', 'later'); revealDone(m.id); };
+  box.scrollTop = 0; tel('screen', 'reveal');
+}
+$('rvface').innerHTML = yentaSvg('proud');
 function drawMatchBtn() {
   // the header is narrow on a phone: the pill is the heart and the count; its name is for screen readers
   $('matchbtn').textContent = `💛 ${mt.list.length}`; $('matchbtn').setAttribute('aria-label', T.matches);
@@ -1076,7 +1098,7 @@ function formTick(items) {
 }
 function openForm() {
   fm.open = true; fm.i = 0;
-  try { const d = JSON.parse(sessionStorage.getItem(FORM_DRAFT_KEY) || 'null'); sessionStorage.removeItem(FORM_DRAFT_KEY); if (d?.a) { fm.a = { ...fm.a, ...d.a }; fm.i = Math.max(0, Math.min(FORM_SCREENS.length - 1, d.i | 0)); fm.touched = !!d.touched; } } catch { /* none */ } openAbout(false); $('app').hidden = true; $('form').hidden = false; document.body.classList.add('formon');
+  try { const d = JSON.parse(sessionStorage.getItem(FORM_DRAFT_KEY) || 'null'); sessionStorage.removeItem(FORM_DRAFT_KEY); if (d?.a) { fm.a = { ...fm.a, ...d.a }; fm.i = Math.max(0, Math.min(FORM_SCREENS.length - 1, d.i | 0)); fm.touched = !!d.touched; } } catch { /* none */ } openAbout(false); drawReveal(null); $('app').hidden = true; $('form').hidden = false; document.body.classList.add('formon');
   tel('screen', 'form'); drawForm();
 }
 function closeForm(redraw = true) {

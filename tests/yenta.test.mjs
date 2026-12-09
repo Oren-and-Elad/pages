@@ -424,6 +424,16 @@ test('"I have a date" (Oren, #mait, 5 Dec 2026): the button sends the exact line
     assert.deepEqual(list.map((m) => [m.id, m.r, !!m.card]), [['sim-9', '', false], ['sim-7', 'yes', true]]);
     assert.equal(Y.stageMatch(t.items, t.reacted).id, 'sim-9'); // a match from before the card still shows, as its text
   });
+  test('a new match opens the reveal once: not answered, not seen, not in a call or while she waits', () => {
+    const m = { id: 'sim-7', r: '' };
+    assert.equal(Y.revealDue(m, []), m);
+    assert.equal(Y.revealDue(m, ['sim-7']), null); // closed or answered on this phone
+    assert.equal(Y.revealDue({ id: 'sim-7', r: 'yes' }, []), null);
+    assert.equal(Y.revealDue(m, [], { call: true }), null);
+    assert.equal(Y.revealDue(m, [], { busy: true }), null);
+    assert.equal(Y.revealDue(null, []), null);
+    for (const L of ['he', 'en']) for (const k of ['revealT', 'revealS', 'revealLater']) assert.ok(Y.TEXT[L][k], `${L}.${k}`);
+  });
   test('a broken or foreign card is no card', () => {
     assert.equal(Y.cardOf('[mcard:!!!!]'), null);
     assert.equal(Y.cardOf(`[mcard:${b64({ age: 30 })}]`), null); // no name

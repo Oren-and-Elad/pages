@@ -172,6 +172,22 @@
   .mc .btns .b1, .mc .btns .b2 { width: 100%; height: 46px; }
   .mc .btns .b3 { background: none; border: 0; color: var(--lab); font: 700 14px Heebo, sans-serif; height: 34px; text-decoration: underline; text-underline-offset: 3px; }
   .mc .done { padding: 0 14px 14px; font: 700 14px Heebo, sans-serif; color: var(--lab); }
+  /* the reveal (10 Dec 2026): one focal point, one soft rise, one heart that pops once; calm (Oren, 8 Nov) */
+  #reveal { position: fixed; inset: 0; z-index: 40; max-width: 520px; margin: 0 auto; background: var(--cream); overflow-y: auto; padding: calc(14px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom)); }
+  #reveal[hidden] { display: none; }
+  #reveal .rvtop { text-align: center; padding: 0 20px; }
+  #reveal .face svg { width: 92px; animation: none; }
+  #reveal h2 { margin: 2px 0 0; font: 400 30px/1.2 "Secular One", Heebo, sans-serif; color: var(--red); }
+  #reveal p { margin: 4px 0 0; color: var(--lab); font-size: 15px; }
+  #reveal .pop { display: inline-block; font-style: normal; animation: pop .9s .35s ease-out both; }
+  @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  #rvcard .mc { animation: rise .6s ease-out both; margin: 14px 16px 6px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  .mc.big .tile { height: 150px; } .mc.big .tile.has-face { height: min(52vh, 360px); }
+  .mc.big .ini { width: 96px; height: 96px; font-size: 46px; }
+  .mc.big .kick { display: none; } .mc.big .q { padding-top: 12px; font-size: 21px; }
+  #rvlater { display: block; margin: 6px auto 0; background: none; border: 0; color: var(--lab); font: 700 15px Heebo, sans-serif; text-decoration: underline; text-underline-offset: 3px; padding: 8px 16px; }
+  @media (prefers-reduced-motion: reduce) { #reveal .pop, #rvcard .mc { animation: none; } }
   #matches { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   #matches .top { display: flex; align-items: center; gap: 10px; padding: 8px 16px 4px; }
   #matches h2 { margin: 0; font: 400 22px/1.25 "Secular One", Heebo, sans-serif; color: var(--red); flex: 1; }
@@ -365,6 +381,11 @@
 <section id="matches" hidden aria-labelledby="matchh">
   <div class="top"><h2 id="matchh" data-t="matchesTitle"></h2><button id="matchback" type="button"></button></div>
   <div id="matchbody" aria-live="polite"></div>
+</section>
+<section id="reveal" hidden aria-labelledby="rvh" role="dialog" aria-modal="true">
+  <div class="rvtop"><div class="face" id="rvface"></div><h2 id="rvh"><span data-t="revealT"></span> <i class="pop" aria-hidden="true">💛</i></h2><p data-t="revealS"></p></div>
+  <div id="rvcard" dir="auto"></div>
+  <button id="rvlater" type="button" data-t="revealLater"></button>
 </section>
 <div id="msg" role="status"></div>
 <script type="module" src="app.js"></script>
