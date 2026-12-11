@@ -20,7 +20,7 @@ self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const home = new URL('./', self.registration.scope).href;
   const url = typeof d.url === 'string' && d.url.startsWith(home) ? d.url : home;
-  e.waitUntil(self.registration.showNotification(d.title || 'ינטה · Yenta', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', lang: 'he', dir: 'auto', data: { url, id: d.id || '' }, tag: 'yenta' }).then(() => tel(d.id, 'shown')));
+  e.waitUntil(self.registration.showNotification(d.title || 'ינטה · מבית קליאופטרה', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', lang: 'he', dir: 'auto', data: { url, id: d.id || '' }, tag: 'yenta' }).then(() => tel(d.id, 'shown')));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
