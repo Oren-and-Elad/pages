@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FBF3E4">
 <script>/* the colour picker (Oren + Eran, 12 Dec 2026): lime is the default; the choice is kept on this device */
-(function(){var T={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',classic:'#FBF3E4'};var t=localStorage.getItem('yentaTheme');if(!T[t])t='lime';
+(function(){var T={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',kesher:'#C6DAFC',classic:'#FBF3E4'};var t=localStorage.getItem('yentaTheme');if(!T[t])t='lime';
 document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=T[t];})();</script>
 <title>Yenta · ינטה · מבית קליאופטרה</title>
 <link rel="icon" href="logo.svg">
@@ -17,7 +17,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
 <meta name="apple-mobile-web-app-title" content="ינטה">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@900&family=Karantina:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Karantina:wght@700&display=swap" rel="stylesheet">
 <style>
   /* Design v5 (~/god-work/mait/design/v5.html, #mait 2 Dec 2026): cream, ink, red, mustard; Secular One + Heebo. */
   :root { --cream:#FBF3E4; --ink:#2B2140; --red:#B3262E; --mus:#E8B33A; --lab:#4A3A2C; --soft:#EFDDB8; }
@@ -26,6 +26,10 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   html[data-theme="lime"]   { --cream:#F3FAD8; --ink:#2A0D36; --red:#2A0D36; --mus:#C8F03A; --lab:#4B3A55; --soft:#E2F1A8; }
   html[data-theme="cobalt"] { --cream:#EEF1FF; --ink:#14206E; --red:#2340E0; --mus:#FFB38A; --lab:#3A4690; --soft:#D9E0FF; }
   html[data-theme="riso"]   { --cream:#F6EFE2; --ink:#10303A; --red:#007E86; --mus:#FF9ACB; --lab:#2E5A60; --soft:#FFE1F0; }
+  /* Kesher, "the knot" (Fable's design, 12 Dec 2026; ~/god-work/mait/design/kesher-2026-12-12/): wine on sky, a vermilion thread */
+  html[data-theme="kesher"] { --cream:#C6DAFC; --ink:#4A0D26; --red:#4A0D26; --mus:#FF5436; --lab:#6B3348; --soft:#DCE8FF; }
+  html[data-theme="kesher"] header .wm { font: 700 28px "Frank Ruhl Libre", serif; }
+  html[data-theme="kesher"] header .wm > svg { display: none; }
   html[data-theme="lime"] header .wm { font: 900 26px "Frank Ruhl Libre", serif; }
   html[data-theme="lime"] header .wm > svg { display: none; }
   html[data-theme="lime"] header .wm::before { content: ""; }
@@ -316,8 +320,8 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
 </head>
 <body>
 <header><div class="wm">ינטה<small class="by">מבית קליאופטרה</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="themebtn" type="button" aria-label="colours" title="צבעים · Colours">🎨</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
-<div id="themes" hidden><button type="button" data-th="lime" aria-label="ליים" style="background:linear-gradient(135deg,#C8F03A 50%,#2A0D36 50%)"></button><button type="button" data-th="cobalt" aria-label="קובלט" style="background:linear-gradient(135deg,#2340E0 50%,#FFB38A 50%)"></button><button type="button" data-th="riso" aria-label="ריזו" style="background:linear-gradient(135deg,#FF4FA8 50%,#007E86 50%)"></button><button type="button" data-th="classic" aria-label="קלאסי" style="background:linear-gradient(135deg,#B3262E 50%,#E8B33A 50%)"></button></div>
-<script>(function(){var b=document.getElementById('themebtn'),w=document.getElementById('themes'),C={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',classic:'#FBF3E4'};
+<div id="themes" hidden><button type="button" data-th="lime" aria-label="ליים" style="background:linear-gradient(135deg,#C8F03A 50%,#2A0D36 50%)"></button><button type="button" data-th="cobalt" aria-label="קובלט" style="background:linear-gradient(135deg,#2340E0 50%,#FFB38A 50%)"></button><button type="button" data-th="riso" aria-label="ריזו" style="background:linear-gradient(135deg,#FF4FA8 50%,#007E86 50%)"></button><button type="button" data-th="kesher" aria-label="קשר" style="background:linear-gradient(135deg,#4A0D26 50%,#C6DAFC 50%)"></button><button type="button" data-th="classic" aria-label="קלאסי" style="background:linear-gradient(135deg,#B3262E 50%,#E8B33A 50%)"></button></div>
+<script>(function(){var b=document.getElementById('themebtn'),w=document.getElementById('themes'),C={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',kesher:'#C6DAFC',classic:'#FBF3E4'};
 function mark(){w.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.th===document.documentElement.dataset.theme));});}
 b.onclick=function(){w.hidden=!w.hidden;mark();};
 w.onclick=function(e){var t=e.target.dataset&&e.target.dataset.th;if(!C[t])return;document.documentElement.dataset.theme=t;localStorage.setItem('yentaTheme',t);document.querySelector('meta[name=theme-color]').content=C[t];mark();};})();</script>
