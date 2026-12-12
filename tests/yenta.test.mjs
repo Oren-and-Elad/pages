@@ -915,3 +915,13 @@ test('themes: lime is the default; every picker swatch has a palette and a theme
   for (const t of swatches.filter((x) => x !== 'classic')) assert.match(html, new RegExp(`html\\[data-theme="${t}"\\]\\s*\\{ --cream:`));
   for (const t of swatches) assert.match(html, new RegExp(`${t}:'#[0-9A-F]{6}'`));
 });
+
+test('the notebook pill shows the information-map score when the Mac sends one; an older line still reads as pages', async () => {
+  const L = await import('../yenta/logic.mjs');
+  const row = (text) => [{ askerUid: 'u', text, createdAt: 1 }];
+  const s = L.notebookOf(row('📓 2/6 · not-ready · score 42\n• x'), 'u');
+  assert.equal(s.score, 42); assert.equal(s.pages, 2); assert.deepEqual(s.missing, ['x']);
+  assert.equal(L.nbPill(s), '📓 42/100'); assert.equal(L.nbFill(s), 42);
+  const old = L.notebookOf(row('📓 3/6 · not-ready\n• y'), 'u');
+  assert.equal(old.score, undefined); assert.equal(L.nbPill(old), '📓 3/6'); assert.equal(L.nbFill(old), 50);
+});

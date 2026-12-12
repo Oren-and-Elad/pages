@@ -564,7 +564,8 @@ export function notebookOf(rows, uid) {
     const at = ms(r.createdAt);
     if (best && at < best.at) continue;
     const of = Math.max(1, Number(m[2])); const ready = m[3] === 'ready';
-    best = { pages: ready ? of : Math.min(of, Number(m[1])), of, ready, missing: ready ? [] : lines.slice(1).map((l) => l.trim()).filter((l) => l.startsWith('• ')).map((l) => l.slice(2).trim()).filter(Boolean), at, q: r.questionId || '' };
+    const sm = / · score (\d+)/.exec(lines[0]); // the information map's score (the Mac's coverage-logic, Eran 12 Dec 2026); an older Mac sends none
+    best = { ...(sm ? { score: Math.min(100, Number(sm[1])) } : {}), pages: ready ? of : Math.min(of, Number(m[1])), of, ready, missing: ready ? [] : lines.slice(1).map((l) => l.trim()).filter((l) => l.startsWith('• ')).map((l) => l.slice(2).trim()).filter(Boolean), at, q: r.questionId || '' };
   }
   return best;
 }
@@ -579,7 +580,9 @@ export function notebookDue({ loaded = false, items = [], nb = null, opened = fa
   return !!lastY && (!nb || lastY > nb.at);
 }
 // nbPill — the pill's text: '📓 3/6', or '📓 ready' when full
-export const nbPill = (nb, lang = 'he') => (nb?.ready ? `📓 ${TEXT[lang === 'en' ? 'en' : 'he'].nbReady}` : `📓 ${nb ? nb.pages : 0}/${nb ? nb.of : 6}`);
+export const nbPill = (nb, lang = 'he') => (nb?.ready ? `📓 ${TEXT[lang === 'en' ? 'en' : 'he'].nbReady}` : nb && Number.isFinite(nb.score) ? `📓 ${nb.score}/100` : `📓 ${nb ? nb.pages : 0}/${nb ? nb.of : 6}`);
+// nbFill — how full the pill draws: the score when the Mac sends one, else the pages
+export const nbFill = (nb) => (!nb ? 0 : nb.ready ? 100 : Number.isFinite(nb.score) ? nb.score : Math.round((100 * nb.pages) / nb.of));
 
 // ---- "ask your own ChatGPT about me" (Oren, #mait, 7 Dec 2026; the Mac's gpt-logic.mjs). No login anywhere: the page opens
 // the user's OWN ChatGPT with the question already in it (chatgpt.com/?q=…); they send it there, copy the answer and tap
