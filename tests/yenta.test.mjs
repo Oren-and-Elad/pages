@@ -718,7 +718,7 @@ test('form: ?form=1, a tester with nothing saved, never after it is closed', () 
   assert.equal(Y.formWanted('?form=10'), false);
   assert.equal(Y.formWanted(''), false);
   assert.equal(Y.formShow({ url: true }), true);
-  assert.equal(Y.formShow({ tester: true, saved: null }), true);
+  assert.equal(Y.formShow({ tester: true, saved: null }), false, 'chat first: a tester talks too');
   assert.equal(Y.formShow({ tester: true, saved: { name: 'x' } }), false);
   assert.equal(Y.formShow({ tester: false }), false, 'nobody before the Mac says consent (8 Dec: everyone after it)');
   assert.equal(Y.formShow({ url: true, dismissed: true }), false);
@@ -827,10 +827,10 @@ test('form v3: the partner screen also asks "open to an Israeli / a non-Israeli 
 
 // ---- the short form for everyone, and matching reads it (Oren's card, #mait, 8 Dec 2026)
 test('form for everyone: a new person after the consent, until saved; a person Yenta knew, once; nobody before consent', () => {
-  assert.equal(Y.formShow({ consent: true, saved: null }), true, 'a new person right after the consent');
+  assert.equal(Y.formShow({ consent: true, saved: null }), false, 'chat first (12 Dec 2026): the consent opens the talk, not the form');
   assert.equal(Y.formShow({ consent: false, saved: null }), false, 'never before the consent line is answered');
   assert.equal(Y.formShow({ consent: true, saved: { name: 'x' } }), false, 'a saved form never opens by itself');
-  assert.equal(Y.formShow({ consent: true, existing: true, seen: false }), true, 'a person she knew: the first time');
+  assert.equal(Y.formShow({ consent: true, existing: true, seen: false }), false, 'chat first: never by itself');
   assert.equal(Y.formShow({ consent: true, existing: true, seen: true }), false, 'a person she knew: only once');
   assert.equal(Y.formShow({ consent: true, dismissed: true }), false);
   const rows = [{ id: 'a', askerUid: 'u', text: '📝 {"tester":false,"saved":null,"guess":{"name":"Dana"},"consent":true,"existing":true}', createdAt: 5 }];

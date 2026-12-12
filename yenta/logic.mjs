@@ -806,8 +806,9 @@ export function formSaved(rows, uid, id) {
 // a new person right after the consent (the Mac's answer says consent), every visit until it is saved; a person Yenta
 // already knew (existing) once, pre-filled with her guess (`seen` is kept on the phone, FORM_SEEN_KEY); a tester as before
 export const FORM_SEEN_KEY = 'yenta-form-seen';
-export const formShow = ({ url = false, tester = false, saved = null, dismissed = false, consent = false, existing = false, seen = false } = {}) =>
-  !dismissed && (url || (!saved && (tester || (consent && !(existing && seen)))));
+// chat first (Oren + Eran, 12 Dec 2026): the form never opens by itself any more; only the ?form link and the notebook's
+// "edit" open it. The talk builds the profile, and the Mac takes the hard facts from it (proto form-logic talkFacts).
+export const formShow = ({ url = false, dismissed = false } = {}) => !dismissed && !!url;
 // formNext — will the consent's yes open the form, not a call? Then the page opens no microphone (the Mac answers the
 // yes with the form, proto/form-logic.mjs formFirst): the Mac has answered the ask and holds no saved form
 export const formNext = (got) => !!got && !got.saved;
