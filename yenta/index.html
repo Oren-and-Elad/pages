@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FBF3E4">
+<script>/* the colour picker (Oren + Eran, 12 Dec 2026): lime is the default; the choice is kept on this device */
+(function(){var T={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',classic:'#FBF3E4'};var t=localStorage.getItem('yentaTheme');if(!T[t])t='lime';
+document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=T[t];})();</script>
 <title>Yenta · ינטה · מבית קליאופטרה</title>
 <link rel="icon" href="logo.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,10 +17,25 @@
 <meta name="apple-mobile-web-app-title" content="ינטה">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;800&family=Frank+Ruhl+Libre:wght@900&family=Karantina:wght@700&display=swap" rel="stylesheet">
 <style>
   /* Design v5 (~/god-work/mait/design/v5.html, #mait 2 Dec 2026): cream, ink, red, mustard; Secular One + Heebo. */
   :root { --cream:#FBF3E4; --ink:#2B2140; --red:#B3262E; --mus:#E8B33A; --lab:#4A3A2C; --soft:#EFDDB8; }
+  /* Themes (Oren + Eran, 12 Dec 2026; mockups ~/god-work/mait/design/fresh-2026-12-12/): lime + ink is the default,
+     cobalt + apricot and riso pink + teal are offered by the 🎨 picker, classic is the first design. */
+  html[data-theme="lime"]   { --cream:#F3FAD8; --ink:#2A0D36; --red:#2A0D36; --mus:#C8F03A; --lab:#4B3A55; --soft:#E2F1A8; }
+  html[data-theme="cobalt"] { --cream:#EEF1FF; --ink:#14206E; --red:#2340E0; --mus:#FFB38A; --lab:#3A4690; --soft:#D9E0FF; }
+  html[data-theme="riso"]   { --cream:#F6EFE2; --ink:#10303A; --red:#007E86; --mus:#FF9ACB; --lab:#2E5A60; --soft:#FFE1F0; }
+  html[data-theme="lime"] header .wm { font: 900 26px "Frank Ruhl Libre", serif; }
+  html[data-theme="lime"] header .wm > svg { display: none; }
+  html[data-theme="lime"] header .wm::before { content: ""; }
+  html[data-theme="riso"] header .wm { font: 700 34px/1 Karantina, sans-serif; color: var(--red); text-shadow: 2px 1px 0 #FF4FA8; }
+  html[data-theme="riso"] header .wm .by { text-shadow: none; }
+  #themebtn { background: none; border: 0; font-size: 16px; padding: 2px 4px; }
+  #themes { display: flex; gap: 10px; justify-content: center; padding: 8px 18px 4px; }
+  #themes[hidden] { display: none; }
+  #themes button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ink); padding: 0; }
+  #themes button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--cream); color: var(--ink); font: 500 16px/1.5 Heebo, Arial, sans-serif; }
   body { display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; height: 100dvh; }
@@ -297,7 +315,12 @@
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<small class="by">מבית קליאופטרה</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm">ינטה<small class="by">מבית קליאופטרה</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="themebtn" type="button" aria-label="colours" title="צבעים · Colours">🎨</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<div id="themes" hidden><button type="button" data-th="lime" aria-label="ליים" style="background:linear-gradient(135deg,#C8F03A 50%,#2A0D36 50%)"></button><button type="button" data-th="cobalt" aria-label="קובלט" style="background:linear-gradient(135deg,#2340E0 50%,#FFB38A 50%)"></button><button type="button" data-th="riso" aria-label="ריזו" style="background:linear-gradient(135deg,#FF4FA8 50%,#007E86 50%)"></button><button type="button" data-th="classic" aria-label="קלאסי" style="background:linear-gradient(135deg,#B3262E 50%,#E8B33A 50%)"></button></div>
+<script>(function(){var b=document.getElementById('themebtn'),w=document.getElementById('themes'),C={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',classic:'#FBF3E4'};
+function mark(){w.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.th===document.documentElement.dataset.theme));});}
+b.onclick=function(){w.hidden=!w.hidden;mark();};
+w.onclick=function(e){var t=e.target.dataset&&e.target.dataset.th;if(!C[t])return;document.documentElement.dataset.theme=t;localStorage.setItem('yentaTheme',t);document.querySelector('meta[name=theme-color]').content=C[t];mark();};})();</script>
 <div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div><div id="invite" hidden><b>הזמנה · Invite</b><div class="muted">רק לדירקטורים · Directors only</div><input id="invemail" type="email" placeholder="email@gmail.com" autocomplete="off"><input id="invname" type="text" placeholder="שם · Name" maxlength="40"><div class="setbtns"><button id="invgo" type="button">הזמנה · Invite</button></div><div id="invout" class="muted"></div><textarea id="invshare" readonly hidden rows="4"></textarea><div class="setbtns"><button id="invcopy" type="button" hidden>העתקה · Copy</button></div></div></div></div>
 <section id="in">
   <div class="face" id="face0"></div>
