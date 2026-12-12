@@ -911,7 +911,7 @@ test('themes: lime is the default; every picker swatch has a palette and a theme
   const html = await readFile(new URL('../yenta/index.html', import.meta.url), 'utf8');
   assert.match(html, /if\(!T\[t\]\)t='lime'/);
   const swatches = [...html.matchAll(/data-th="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(swatches, ['lime', 'cobalt', 'riso', 'classic']);
+  assert.deepEqual(swatches, ['lime', 'cobalt', 'riso', 'kesher', 'classic']);
   for (const t of swatches.filter((x) => x !== 'classic')) assert.match(html, new RegExp(`html\\[data-theme="${t}"\\]\\s*\\{ --cream:`));
   for (const t of swatches) assert.match(html, new RegExp(`${t}:'#[0-9A-F]{6}'`));
 });
