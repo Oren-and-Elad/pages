@@ -34,8 +34,9 @@ export function waOf(text) {
 }
 export const stripWa = (text) => String(text || '').replace(WA_MARK, '');
 export const waUrl = (t) => `https://wa.me/?text=${encodeURIComponent(String(t || ''))}`;
-// mayWaInvite — who sees the button: a director, or our own password test login (tools/guests.mjs login)
-export const mayWaInvite = (email) => isDirectorEmail(email) || /@trial\.cleopatra\.global$/i.test(String(email || ''));
+// mayWaInvite — who sees the button: every signed-in person (Oren, 12 Dec 2026: 3 personal invites each). The server
+// (proto wainvite-logic inviteGate) holds the rules: the form first, at most 3 open or used links; directors and test logins unlimited.
+export const mayWaInvite = (email) => /@/.test(String(email || ''));
 export const JOIN_WAIT_MS = 90000;
 
 // message — the one doc a message becomes (firestore.rules: a guest's carries `guest: true`); createdAt is added by the page.

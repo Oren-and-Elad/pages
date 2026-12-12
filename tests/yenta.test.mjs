@@ -533,7 +533,8 @@ test('WhatsApp invite: the link token, the join step, the [wa:] message and the 
   assert.ok(decodeURIComponent(Y.waUrl(full).split('text=')[1]).endsWith(`?i=${tok}`));
   assert.equal(Y.mayWaInvite('oren001@gmail.com'), true);
   assert.equal(Y.mayWaInvite('yenta-2@trial.cleopatra.global'), true);
-  assert.equal(Y.mayWaInvite('someone@gmail.com'), false);
+  assert.equal(Y.mayWaInvite('someone@gmail.com'), true);
+  assert.equal(Y.mayWaInvite(''), false);
   for (const l of ['he', 'en']) for (const k of ['wa', 'waGo', 'waNote', 'invited', 'linkBad']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
 });
 
