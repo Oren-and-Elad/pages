@@ -52,7 +52,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   header button { background: none; border: 0; color: var(--lab); font-size: 13px; white-space: nowrap; padding: 2px 4px; }
   /* Yenta: one focal point, slow breathing, a blink now and then (calm: Oren, 8 Nov) */
   .face { display: flex; justify-content: center; }
-  .face svg { width: min(46vw, 190px); height: auto; overflow: visible; animation: breathe 5s ease-in-out infinite; }
+  .face svg { width: 64px; height: auto; overflow: visible; animation: breathe 5s ease-in-out infinite; }
   @keyframes breathe { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
   #yhead { transform-box: fill-box; transform-origin: 50% 90%; transition: transform .7s ease; }
   .lean #yhead { transform: rotate(-5deg); }
@@ -110,7 +110,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   #datebtn span { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; }
   #kbd span { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; }
   /* writing: the same talk, as text */
-  #app.writing .face svg { width: 74px; }
+  #app.writing .face svg { width: 44px; }
   #app.writing #say, #app.writing #heard, #app.writing #dock, #app.writing #lock, #app.writing #mcard { display: none; }
   #chat { padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
   .yb, .ub { max-width: 82%; padding: 9px 12px; font: 500 15.5px/1.5 Heebo, sans-serif; white-space: pre-wrap; word-wrap: break-word; unicode-bidi: plaintext; }
@@ -125,7 +125,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   #tovoice { width: 46px; height: 46px; border-radius: 50%; background: var(--red); border: 0; display: flex; align-items: center; justify-content: center; flex: 0 0 46px; }
   /* the permissions step: one calm screen per permission, Yenta saying why (Oren, #mait, 3 Dec 2026) */
   #perm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px 24px 24px; text-align: center; }
-  #perm .face svg { width: min(38vw, 150px); }
+  #perm .face svg { width: 64px; }
   #perm .lab { letter-spacing: .3px; }
   #perm h2 { margin: 0; font: 400 28px "Secular One", Heebo, sans-serif; }
   #perm .say { margin: 6px 0; }
@@ -259,7 +259,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   .vncall b { display: block; font: 400 19px "Secular One", Heebo, sans-serif; } .vncall span { font: 500 14px/1.4 Heebo, sans-serif; }
   .vnbtns { display: grid; gap: 8px; padding: 10px 18px 0; } .vnbtns .b1, .vnbtns .b2 { width: 100%; }
   .vnbtns .vnlater { justify-self: center; }
-  #app.vnmode:not(.writing) #face svg { width: 120px; } #app.vnmode.vnme-on:not(.writing) #face svg { width: 58px; } #app.vnmode.vndone:not(.writing) #face svg { width: 84px; }
+  #app.vnmode:not(.writing) #face svg { width: 64px; } #app.vnmode.vnme-on:not(.writing) #face svg { width: 58px; } #app.vnmode.vndone:not(.writing) #face svg { width: 84px; }
   #app.writing #vnbar, #app.writing .vnme, #app.writing #vncall, #app.writing #vnbtns { display: none; }
   /* the short form first (Oren, #mait, 8 Dec 2026; form-first.md v2): one question a screen, testers or ?form=1 only */
   body.formon header button:not(#out) { display: none !important; }
@@ -287,7 +287,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   /* 9 Dec 2026 (Oren): the button is always on screen (pinned to the bottom), the face and the question sit in the middle
      of the free space, and a wide screen gets a bigger face and text instead of empty margins */
   body.formon { max-width: min(100%, 680px); }
-  #form .face { margin-top: auto; } #form .face svg { width: min(34vw, 170px); }
+  #form .face { margin-top: auto; } #form .face svg { width: min(22vw, 96px); }
   /* each screen: Yenta holds up a drawing of what she asks (props.mjs), on a warm sun behind her (Oren, 9 Dec 2026) */
   #form .face { display: flex; justify-content: center; align-items: flex-end; background: radial-gradient(circle at 50% 60%, #F6E2B8 0 38%, transparent 39%); }
   #form .face svg.prop { width: min(21vw, 100px); margin-inline-end: -12px; transform: rotate(6deg); }
