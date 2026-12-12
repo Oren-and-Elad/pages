@@ -626,7 +626,9 @@ const consent = async (yes) => {
   // the voice notes' consent (vnConsent): a yes opens no live mic, the next mic tap records
   // the form before the call (Oren's card, 8 Dec 2026): when the Mac holds no saved form its answer to this yes is the form,
   // not a call (proto form-logic formFirst), so no microphone opens here; the form's end offers the talk
-  const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn && !formNext(fm.got)) await openMic(); await send(yes ? 'כן' : 'לא'); };
+  const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn && !formNext(fm.got)) await openMic();
+  if (yes && !forVn && formNext(fm.got)) writing(true); // chat first (12 Dec 2026): the Mac answers this yes with her first written question
+  await send(yes ? 'כן' : 'לא'); };
 $('cyes').onclick = () => consent(true);
 $('cno').onclick = () => consent(false);
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('ask').requestSubmit(); } });
