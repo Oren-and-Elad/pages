@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -319,7 +319,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
 </style>
 </head>
 <body>
-<header><div class="wm">ינטה<small class="by">מבית קליאופטרה</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback">💬 משוב</button><button id="themebtn" type="button" aria-label="colours" title="צבעים · Colours">🎨</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm"><span data-t="brand">Yenta</span><small class="by" data-t="by">by Cleopatra</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback" data-t="fbBtn">💬 Feedback</button><button id="langbtn" type="button" lang="">EN</button><button id="themebtn" type="button" aria-label="colours" title="צבעים · Colours">🎨</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
 <div id="themes" hidden><button type="button" data-th="lime" aria-label="ליים" style="background:linear-gradient(135deg,#C8F03A 50%,#2A0D36 50%)"></button><button type="button" data-th="cobalt" aria-label="קובלט" style="background:linear-gradient(135deg,#2340E0 50%,#FFB38A 50%)"></button><button type="button" data-th="riso" aria-label="ריזו" style="background:linear-gradient(135deg,#FF4FA8 50%,#007E86 50%)"></button><button type="button" data-th="kesher" aria-label="קשר" style="background:linear-gradient(135deg,#4A0D26 50%,#C6DAFC 50%)"></button><button type="button" data-th="classic" aria-label="קלאסי" style="background:linear-gradient(135deg,#B3262E 50%,#E8B33A 50%)"></button></div>
 <script>(function(){var b=document.getElementById('themebtn'),w=document.getElementById('themes'),C={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',kesher:'#C6DAFC',classic:'#FBF3E4'};
 function mark(){w.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.th===document.documentElement.dataset.theme));});}
