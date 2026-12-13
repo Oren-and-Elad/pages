@@ -106,7 +106,9 @@ test("Yenta's face: every mood has eyes, a mouth and a hand; the drawing carries
 test('language and the bubble: ?lang wins, else the phone; her latest line is the bubble', async () => {
   const { pickLang, lastYenta, TEXT } = await import('../yenta/logic.mjs');
   assert.equal(pickLang('?lang=en', 'he-IL'), 'en'); assert.equal(pickLang('?x=1&lang=he', 'en-AU'), 'he');
-  assert.equal(pickLang('', 'he-IL'), 'he'); assert.equal(pickLang('', 'iw'), 'he'); assert.equal(pickLang('', 'en-US'), 'en');
+  // English first, Hebrew by choice (Oren's card, 13 Dec 2026): the phone's language no longer decides; the saved pick does
+  assert.equal(pickLang('', ''), 'en'); assert.equal(pickLang('', 'he-IL'), 'en'); assert.equal(pickLang('', 'he'), 'he'); assert.equal(pickLang('?lang=en', 'he'), 'en');
+  assert.equal(TEXT.en.langBtn, 'עב'); assert.equal(TEXT.he.langBtn, 'EN'); assert.equal(TEXT.en.brand, 'Yenta'); assert.equal(TEXT.he.by, 'מבית קליאופטרה');
   assert.deepEqual(Object.keys(TEXT.he).sort(), Object.keys(TEXT.en).sort());
   assert.equal(lastYenta([{ me: false, text: 'a' }, { me: true, text: 'b' }, { me: false, text: 'c' }, { me: true, text: 'd' }]), 'c');
   assert.equal(lastYenta([{ me: true, text: 'x' }]), '');

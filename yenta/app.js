@@ -12,7 +12,7 @@ const app = initializeApp(FIREBASE);
 const auth = getAuth(app);
 const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 const $ = (id) => document.getElementById(id);
-const say = (t) => { $('msg').textContent = t; };
+const say = (t) => { $('msg').textContent = oneLang(t, LANG); }; // a two-language status line shows the page's language only
 let me = null; let stops = [];
 const rows = { a: [], b: [] };
 const loaded = { a: false, b: false }; // both sides read once ⇒ what is on screen is history, never starts a call
@@ -20,10 +20,13 @@ const known = new Set(); let primed = false; let opened = false; // opened: this
 
 // ---- language and Yenta's face (design v5, #mait 2 Dec 2026; Oren 3 Dec: "she needs a face", voice first, writing too)
 let LANG_SAVED = ''; try { LANG_SAVED = localStorage.getItem(LANG_KEY) || ''; } catch { /* private mode */ }
-const LANG = pickLang(location.search, LANG_SAVED || navigator.language); // v3: the form's language pick is kept on the phone
+const LANG = pickLang(location.search, LANG_SAVED); // English first, Hebrew by the person's pick (Oren's card, 13 Dec 2026)
 const T = TEXT[LANG];
-if (LANG === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }
+document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr'; // the page is written en/ltr; Hebrew turns it right to left
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
+// the language switch in the header (Oren's card, 13 Dec 2026): one tap, kept on the phone, the page reloads in it
+$('langbtn').textContent = T.langBtn; $('langbtn').title = T.langTip; $('langbtn').setAttribute('aria-label', T.langTip);
+$('langbtn').onclick = () => { const other = LANG === 'he' ? 'en' : 'he'; try { localStorage.setItem(LANG_KEY, other); } catch { /* private mode */ } location.search = langSearch(location.search, other); };
 $('miclvl').setAttribute('aria-label', T.hears); $('miclvl').title = T.hears;
 document.querySelector('#in .invited').hidden = !inviteToken(location.search); // a personal invite link: say so before sign-in
 $('q').placeholder = T.placeholder;
@@ -628,7 +631,7 @@ const consent = async (yes) => {
   // not a call (proto form-logic formFirst), so no microphone opens here; the form's end offers the talk
   const forVn = vnConsent(vn.items); $('consent').hidden = true; if (yes && !forVn && !formNext(fm.got)) await openMic();
   if (yes && !forVn && formNext(fm.got)) writing(true); // chat first (12 Dec 2026): the Mac answers this yes with her first written question
-  await send(yes ? 'כן' : 'לא'); };
+  await send(yes ? (LANG === 'he' ? 'כן' : 'Yes') : (LANG === 'he' ? 'לא' : 'No')); }; // her answer follows his language
 $('cyes').onclick = () => consent(true);
 $('cno').onclick = () => consent(false);
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('ask').requestSubmit(); } });
@@ -760,10 +763,10 @@ async function syncSub(sub) {
 
 // ---- Feedback (Oren, #mait, 3 Dec 2026): anyone signed in can tell the people who build Yenta; it reaches room mait
 $('fb').onclick = async () => {
-  const t = prompt('מה לספר לאנשים שבונים את ינטה? · What should the people who build Yenta know?');
+  const t = prompt(oneLang('מה לספר לאנשים שבונים את ינטה? · What should the people who build Yenta know?', LANG));
   if (t == null) return;
   const line = feedbackLine(t);
-  if (!line) { alert('ריק או ארוך מדי (עד 1500 תווים) · Empty or too long (1500 max)'); return; }
+  if (!line) { alert(oneLang('ריק או ארוך מדי (עד 1500 תווים) · Empty or too long (1500 max)', LANG)); return; }
   await send(line);
 };
 

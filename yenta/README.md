@@ -30,8 +30,8 @@ age, a ring for the status, candles for Jewish life (`props.mjs`, Oren 9 Dec 202
 mic; "לכתוב במקום · Write instead" opens the same talk as text, and the small mic beside the text box goes back. Her face
 is calm and alive: she breathes slowly and blinks; on a call she leans in and listens while the person speaks, her mouth
 moves with her voice while she answers (the call's sound level), she winks at the consent question and thinks while a
-written answer is on its way (`mood()` in `logic.mjs`). Hebrew by default; English when the phone is not in Hebrew or
-the address ends `?lang=en`. Reduced motion turns the breathing and the pulse off.
+written answer is on its way (`mood()` in `logic.mjs`). English by default, Hebrew by choice (Oren, 13 Dec 2026): the EN / עב button in the header switches and is kept on the phone, or
+the address carries `?lang=he` / `?lang=en`. Reduced motion turns the breathing and the pulse off.
 
 **Permissions and push (Oren, 3 Dec 2026, #mait: nothing starts before every permission the app needs is granted).**
 After sign-in and the consent line, before any talk, the page walks one calm screen per permission, Yenta saying why in
