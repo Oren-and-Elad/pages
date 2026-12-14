@@ -963,3 +963,15 @@ test('the chat screen (Oren, #mait, 14 Dec 2026): a quiet header with a ⋯ menu
   assert.match(app, /w\.className = 'who'; w\.textContent = T\.brand/);
   for (const l of ['he', 'en']) { assert.ok(Y.TEXT[l].colours && Y.TEXT[l].settingsBtn, l); }
 });
+
+test('text first (Eran\'s list; Oren\'s card, 15 Dec 2026): the written talk is home, voice is a remembered choice, the face gives way to the header mark', async () => {
+  const fs = await import('node:fs');
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
+  assert.match(app, /if \(!voiceChosen\(\)\) writing\(true\);/, 'the app opens in the written talk unless voice was chosen');
+  assert.match(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\);/, 'the mic in the box remembers voice');
+  assert.match(app, /\$\('kbd'\)\.onclick = \(\) => \{ modeSet\('text'\);/, '"write" remembers text');
+  assert.match(html, /#app\.writing #face \{ display: none; \}/, 'no drawn face over the written talk');
+  assert.doesNotMatch(html, /#app\.writing #dock, /, 'the dock stays: invite, date and friend remain reachable while writing');
+  assert.match(html, /#app\.writing #mic, #app\.writing #miclbl, #app\.writing #kbd/, 'only the voice parts of the dock hide while writing');
+});

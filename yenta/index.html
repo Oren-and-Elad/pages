@@ -111,7 +111,16 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   #kbd span { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; }
   /* writing: the same talk, as text */
   #app.writing .face svg { width: 44px; }
-  #app.writing #say, #app.writing #heard, #app.writing #dock, #app.writing #lock, #app.writing #mcard { display: none; }
+  #app.writing #say, #app.writing #heard, #app.writing #lock, #app.writing #mcard { display: none; }
+  /* text first (Eran's list; Oren's card, 15 Dec 2026): the written talk is the home screen. Her drawn face gives way to
+     the header's small mark, and the dock's few actions stay as one quiet row of links above the box; the mic is the
+     small button inside the box. */
+  #app.writing #face { display: none; }
+  #app.writing #dock { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 16px; padding: 6px 12px 0; }
+  #app.writing #mic, #app.writing #miclbl, #app.writing #kbd, #app.writing #vnclock, #app.writing #vnlater { display: none; }
+  #app.writing #datebtn { position: static; flex-direction: row; gap: 4px; font: 600 13px Heebo, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+  #app.writing #datebtn span { width: auto; height: auto; border: 0; background: none; font-size: 14px; }
+  #app.writing #wabtn, #app.writing #friendbtn, #app.writing #gptbtn { margin: 0; }
   #chat { padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
   .yb, .ub { max-width: 82%; padding: 9px 12px; font: 500 15.5px/1.5 Heebo, sans-serif; white-space: pre-wrap; word-wrap: break-word; unicode-bidi: plaintext; }
   .yb { background: #fff; border: 2px solid var(--ink); border-radius: 18px 18px 4px 18px; align-self: flex-start; }
