@@ -947,3 +947,19 @@ test('the written talk stays at its newest line unless he scrolled up to read (O
   const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   assert.match(app, /new ResizeObserver\(keepEnd\)/); assert.match(app, /visualViewport\?\.addEventListener\('resize', keepEnd\)/);
 });
+
+test('the chat screen (Oren, #mait, 14 Dec 2026): a quiet header with a ⋯ menu, her name above her bubbles, a framed panel on a wide screen', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../yenta/index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  const header = html.match(/<header>([\s\S]*?)<\/header>/)[1];
+  const menu = header.match(/<div id="more"[^>]*>([\s\S]*?)<\/div>/)[1];
+  // the header row itself carries only the name, the notebook, the matches and the ⋯ button
+  const row = header.replace(/<div id="more"[\s\S]*?<\/div>/, '');
+  assert.deepEqual([...row.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]), ['nbbtn', 'matchbtn', 'morebtn']);
+  for (const id of ['aboutbtn', 'fb', 'langbtn', 'themebtn', 'gear', 'out']) assert.match(menu, new RegExp(`id="${id}"`), id);
+  assert.match(html, /body\.formon header button:not\(#out\):not\(#morebtn\)/); // the form still leaves a way to sign out
+  assert.match(html, /@media \(min-width: 760px\)[\s\S]*body \{ max-width: 760px;[^}]*border-radius/);
+  assert.match(app, /w\.className = 'who'; w\.textContent = T\.brand/);
+  for (const l of ['he', 'en']) { assert.ok(Y.TEXT[l].colours && Y.TEXT[l].settingsBtn, l); }
+});
