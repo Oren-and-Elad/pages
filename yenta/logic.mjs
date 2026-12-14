@@ -227,21 +227,43 @@ export function pickLang(search = '', saved = '') {
 }
 // oneLang — the server writes many lines twice, Hebrew and English ("עברית · English", or a Hebrew line then an English
 // line); the bubble shows the person's language only. Anything that is not cleanly one of each is shown as it is.
-const HEB = /[\u0590-\u05FF]/; const LAT = /[A-Za-z]/;
-const sideOf = (t) => (HEB.test(t) && !LAT.test(t.replace(/[^\u0590-\u05FFA-Za-z]/g, '').replace(/[\u0590-\u05FF]/g, '')) ? 'he' : (!HEB.test(t) && LAT.test(t) ? 'en' : ''));
+// A Hebrew line may name Google, Apple or Claude and is still Hebrew (most of its letters are), and a two-language
+// title line ("🎙️ ראיון קולי · Voice interview") above the two paragraphs is cut to its own half: the consent line came
+// out as both languages, mixed, until 15 Dec 2026 (Oren, #mait, 14 Dec 2026). An English half may name גוני, too.
+// sideOf counts words, not letters: a word is Hebrew when it holds a Hebrew letter; one side needs twice the other's words
+const sideOf = (t) => {
+  const words = String(t).replace(/https?:\/\/\S+/g, '').split(/\s+/);
+  const he = words.filter((w) => /[\u0590-\u05FF]/.test(w)).length; const en = words.filter((w) => /[A-Za-z]/.test(w) && !/[\u0590-\u05FF]/.test(w)).length;
+  return he && he >= 2 * en ? 'he' : en && en >= 2 * he ? 'en' : '';
+};
+// halves — a run of Hebrew parts then a run of English parts (or the other way), each part one language; else null
+const halves = (parts, lang, glue) => {
+  const sides = parts.map(sideOf);
+  if (sides.includes('') || !sides.includes('he') || !sides.includes('en')) return null;
+  const first = sides.indexOf('he') < sides.indexOf('en') ? 'he' : 'en';
+  if (sides.some((x, i) => i > 0 && x === first && sides[i - 1] !== first)) return null; // interleaved: not one of each
+  return parts.filter((_, i) => sides[i] === lang).join(glue);
+};
+const pairOf = (line, lang) => {
+  const h = halves(line.split(' · ').map((x) => x.trim()).filter(Boolean), lang, ' ');
+  const lead = /^[^\p{L}\p{N}(]+/u.exec(line.trim())?.[0] || ''; // the 🎙️ in front belongs to both halves
+  return h === null || h.startsWith(lead) ? h : lead + h;
+};
 export function oneLang(text, lang = 'he') {
   const t = String(text || '');
-  for (const sep of ['\n', ' · ']) {
-    const parts = t.split(sep).map((x) => x.trim()).filter(Boolean);
-    if (parts.length < 2) continue;
-    const sides = parts.map(sideOf);
-    if (sides.includes('') || !sides.includes('he') || !sides.includes('en')) continue;
-    const first = sides.indexOf('he') < sides.indexOf('en') ? 'he' : 'en';
-    if (sides.some((x, i) => i > 0 && x === first && sides[i - 1] !== first)) continue; // interleaved: not one of each
-    return parts.filter((_, i) => sides[i] === lang).join(sep === '\n' ? '\n' : ' ');
-  }
-  return t;
+  const lines = t.split('\n').map((x) => x.trim()).filter(Boolean);
+  if (lines.length < 2) return pairOf(t, lang) ?? t;
+  const titles = lines.map((x) => pairOf(x, lang)); // a two-language title line keeps its own half
+  const body = lines.filter((_, i) => titles[i] === null);
+  const kept = body.length ? halves(body, lang, '\n') : '';
+  if (kept === null && !titles.some((x) => x !== null)) return pairOf(t, lang) ?? t;
+  const mine = new Set((kept ?? body.join('\n')).split('\n')); // body not one of each: kept as it is, under its title
+  return lines.map((x, i) => titles[i] ?? (mine.has(x) ? x : null)).filter((x) => x !== null).join('\n');
 }
+// atEnd — the written talk is read at its bottom (within a finger's slack): then the newest line stays in view as the
+// page grows or the phone's keyboard shrinks it; a person who scrolled up to read is left where they are
+// (Oren, #mait, 14 Dec 2026: "the last message is not shown, you have to scroll down").
+export const atEnd = ({ scrollHeight = 0, scrollTop = 0, clientHeight = 0 } = {}) => scrollHeight - scrollTop - clientHeight < 48;
 // ---- the permissions step (Oren, #mait, 3 Dec 2026: nothing starts before every permission the app needs is granted).
 // It runs after sign-in and the consent line, before any talk: one calm screen per permission, Yenta saying why in one
 // line, and the page does not go on until each is granted (or shows what to do when one was refused).
