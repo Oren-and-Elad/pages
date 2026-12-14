@@ -975,3 +975,17 @@ test('text first (Eran\'s list; Oren\'s card, 15 Dec 2026): the written talk is 
   assert.doesNotMatch(html, /#app\.writing #dock, /, 'the dock stays: invite, date and friend remain reachable while writing');
   assert.match(html, /#app\.writing #mic, #app\.writing #miclbl, #app\.writing #kbd/, 'only the voice parts of the dock hide while writing');
 });
+
+test('text first, permissions (15 Dec 2026): no microphone step on arrival; the mic step comes when he turns to voice', async () => {
+  assert.equal(nextPerm({ mic: 'prompt', notif: 'default', needMic: false }), 'notif');
+  assert.equal(nextPerm({ mic: 'denied', notif: 'granted', subscribed: true, needMic: false }), 'ok');
+  assert.equal(nextPerm({ ios: true, standalone: false, needMic: false }), 'install');
+  assert.equal(nextPerm({ mic: 'prompt' }), 'mic', 'voice still asks for the mic');
+  assert.deepEqual(steps({ needMic: false }), ['notif']);
+  assert.deepEqual(steps({ ios: true, needMic: false }), ['install', 'notif']);
+  assert.deepEqual(steps({ ios: true }), ['install', 'mic', 'notif']);
+  const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /runGate\(null, voiceChosen\(\)\)/, 'arrival asks for the mic only when voice was chosen');
+  assert.match(app, /if \(!gate\.passed \|\| !gate\.mic\) \{ runGate\(\(\) => \$\('mic'\)\.onclick\(\), true\)/, 'the mic tap asks for the mic');
+  assert.doesNotMatch(app, /runGate\(gate\.then\)/, 'a re-check keeps whether the mic was wanted');
+});
