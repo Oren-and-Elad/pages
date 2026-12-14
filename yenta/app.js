@@ -553,7 +553,7 @@ async function vnStop() {
   vnReset();
   if (!words) { tel('step', 'vn:empty'); say(T.vnEmpty); return; }
   tel('step', 'vn:sent', { ms: Math.round(sec * 1000) });
-  await send(vnLine(sec, words));
+  await send(vnLine(sec, words, LANG));
 }
 $('vnlater').onclick = () => { if (vn.state !== 'idle') { vnCancel(); return; } if (vn.stage) vn.later = vn.stage.id; draw(); };
 $('vncalllater').onclick = () => { if (vn.stage) vn.later = vn.stage.id; draw(); };
