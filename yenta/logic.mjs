@@ -277,9 +277,10 @@ export function device({ ua = '', touch = 0, standalone = false } = {}) {
 // nextPerm — the next screen to show, or 'ok' when everything is in place. Order: install to the home screen (an
 // iPhone only: Web Push works there only from the home-screen app, iOS 16.4+), then the microphone, then notifications
 // (granted AND subscribed). mic: granted|denied|prompt|unknown; notif: granted|denied|default|unsupported.
-export function nextPerm({ ios = false, standalone = false, mic = 'unknown', notif = 'default', subscribed = false } = {}) {
+// needMic: text first (15 Dec 2026) asks for the microphone only when the person turns to voice, never on arrival.
+export function nextPerm({ ios = false, standalone = false, mic = 'unknown', notif = 'default', subscribed = false, needMic = true } = {}) {
   if (ios && !standalone) return 'install';
-  if (mic !== 'granted') return 'mic';
+  if (needMic && mic !== 'granted') return 'mic';
   if (notif !== 'granted' || !subscribed) return 'notif';
   return 'ok';
 }
@@ -367,7 +368,7 @@ export function permView({ step, kind = 'desktop', mic = 'unknown', notif = 'def
 // so the button is never left locked.
 export const askTimed = (ask, ms = 10000) => Promise.race([Promise.resolve().then(ask), new Promise((ok) => setTimeout(() => ok('default'), ms))]);
 // steps — the screens this device walks through, for "step n of m" (on an iPhone the home-screen step counts as the first).
-export const steps = ({ ios = false } = {}) => (ios ? ['install', 'mic', 'notif'] : ['mic', 'notif']);
+export const steps = ({ ios = false, needMic = true } = {}) => [...(ios ? ['install'] : []), ...(needMic ? ['mic'] : []), 'notif'];
 
 // TEXT — every fixed word on the page, Hebrew and English.
 export const TEXT = {

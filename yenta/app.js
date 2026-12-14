@@ -191,7 +191,7 @@ function draw() {
   formTick(items); // the short form (everyone without a saved form) holds the first interview and the permissions step while open
   if (!fm.open && !opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
-  if (!fm.open && !gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
+  if (!fm.open && !gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null, voiceChosen()); // text first: no mic step on arrival
   const lastWaId = items.filter((x) => !x.me && x.wa).pop()?.id;
   let prevYb = false; // her name sits above each run of her bubbles, so who said what is plain (Oren, 14 Dec 2026)
   const who = (yb) => { if (yb && !prevYb) { const w = document.createElement('div'); w.className = 'who'; w.textContent = T.brand; c.appendChild(w); } prevYb = yb; };
@@ -629,19 +629,19 @@ $('mic').onclick = async () => {
   if (pc) { hangUp(true); return; }
   if (vn.state === 'rec') { vnStop(); return; }
   if (vn.state !== 'idle') return; // connecting, or her words are still arriving
-  if (!gate.passed) { runGate(() => $('mic').onclick()); return; }
+  if (!gate.passed || !gate.mic) { runGate(() => $('mic').onclick(), true); return; }
   vnStart();
 };
 // liveCall — the existing live call (the two-minute one from screen 3 sends SHORT_START)
 async function liveCall(line = INTERVIEW_START) {
   if (pc || vn.state !== 'idle') return;
-  if (!gate.passed) { runGate(() => liveCall(line)); return; }
+  if (!gate.passed || !gate.mic) { runGate(() => liveCall(line), true); return; }
   callLine = line; // a dropped line rings again with the same kind of call
   say('');
   if (await openMic()) await send(line);
 }
 const consent = async (yes) => {
-  if (yes && !gate.passed) { runGate(() => consent(true)); return; } // after the consent line's yes, before any talk
+  if (yes && !gate.passed) { runGate(() => consent(true), voiceChosen()); return; } // after the consent line's yes, before any talk
   // the voice notes' consent (vnConsent): a yes opens no live mic, the next mic tap records
   // the form before the call (Oren's card, 8 Dec 2026): when the Mac holds no saved form its answer to this yes is the form,
   // not a call (proto form-logic formFirst), so no microphone opens here; the form's end offers the talk
@@ -661,7 +661,7 @@ const swReady = 'serviceWorker' in navigator ? navigator.serviceWorker.register(
 const DEV = device({ ua: navigator.userAgent, touch: navigator.maxTouchPoints || 0, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true });
 const PT = PERM[LANG];
 const KIND = DEV.ios ? 'ios' : (DEV.android ? 'android' : 'desktop');
-const gate = { passed: false, then: null, busy: false, last: '' };
+const gate = { passed: false, mic: false, needMic: true, then: null, busy: false, last: '' }; // mic: the gate was passed with the microphone
 const refused = new Set(); // a prompt the person said no to in this visit
 let pushErr = ''; // why the push registration failed on this device, this visit
 async function micState() {
@@ -678,13 +678,13 @@ async function permState() {
   // the reason is shown once, and the registration is tried again on the next visit
   return { ...DEV, mic: await micState(), notif, subscribed: !!sub || (notif === 'granted' && !!pushErr), sub };
 }
-async function runGate(then) {
+async function runGate(then, needMic = true) {
   if (gate.busy) return;
-  gate.busy = true; gate.then = then;
+  gate.busy = true; gate.then = then; gate.needMic = needMic;
   try {
-    const st = await permState();
+    const st = { ...(await permState()), needMic };
     const step = nextPerm(st);
-    if (step === 'ok') { gate.passed = true; showPerm(null); syncSub(st.sub); const t = gate.then; gate.then = null; if (t) t(); gate.last = 'ok'; return 'ok'; }
+    if (step === 'ok') { gate.passed = true; gate.mic = gate.mic || needMic; showPerm(null); syncSub(st.sub); const t = gate.then; gate.then = null; if (t) t(); gate.last = 'ok'; return 'ok'; }
     showPerm(step, st); return (gate.last = step + ':' + st.mic + ':' + st.notif);
   } finally { gate.busy = false; }
 }
@@ -692,7 +692,7 @@ function showPerm(step, st = {}) {
   if (!step) { $('perm').hidden = true; if (me && !ab.open) $('app').hidden = false; if (me && !pc) $('aboutbtn').hidden = false; return; }
   openAbout(false); $('app').hidden = $('aboutbtn').hidden = true; $('perm').hidden = false; say('');
   tel('screen', `perm-${step}`);
-  const list = steps(DEV); const n = list.indexOf(step) + 1;
+  const list = steps({ ...DEV, needMic: gate.needMic }); const n = list.indexOf(step) + 1;
   $('pdots').innerHTML = list.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   $('pstep').textContent = PT.step(n, list.length);
   $('pface').innerHTML = yentaSvg({ install: 'smile', mic: 'listen', notif: 'wink' }[step]);
@@ -732,14 +732,14 @@ $('pgo').onclick = async () => {
     }
   } catch { say(PT.failed); }
   $('pgo').disabled = false;
-  runGate(gate.then);
+  runGate(gate.then, gate.needMic);
 };
 // "I've done it": every tap answers. If nothing changed, the screen says so instead of silently drawing itself again
 // (Oren's Android, 3 Dec: the phone blocked Chrome's notifications and the button looked dead).
 $('pagain').onclick = async () => {
   const before = gate.last; $('pagain').disabled = true; say('');
   refused.clear();
-  try { const now = await runGate(gate.then); if (now && now !== 'ok' && now === before) say(PT.still); }
+  try { const now = await runGate(gate.then, gate.needMic); if (now && now !== 'ok' && now === before) say(PT.still); }
   finally { $('pagain').disabled = false; }
 };
 // syncSub — the device's subscription reaches the Mac once per person and device (and again if it changes)
