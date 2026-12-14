@@ -124,6 +124,13 @@ test('one language per bubble: a line written twice shows only the person\'s lan
   assert.equal(oneLang('שלום Rachel, מה נשמע?', 'en'), 'שלום Rachel, מה נשמע?'); // mixed in one line: as it is
   assert.equal(oneLang('Just English.', 'he'), 'Just English.');
   assert.equal(oneLang('', 'he'), '');
+  // the consent line Oren saw mixed (#mait, 14 Dec 2026): a title written twice, a Hebrew paragraph naming Google and
+  // Claude, then the English paragraph
+  const consent = '🎙️ ראיון קולי · Voice interview\nהטלפון הופך את הדיבור לטקסט (Google או Apple), ומודל AI (Claude של Anthropic) מעבד את השיחה. מסכים/ה? (כן / לא)\nBefore we start: I keep only what I learn about you. Agree? (yes / no)';
+  assert.equal(oneLang(consent, 'en'), '🎙️ Voice interview\nBefore we start: I keep only what I learn about you. Agree? (yes / no)');
+  assert.equal(oneLang(consent, 'he'), '🎙️ ראיון קולי\nהטלפון הופך את הדיבור לטקסט (Google או Apple), ומודל AI (Claude של Anthropic) מעבד את השיחה. מסכים/ה? (כן / לא)');
+  assert.equal(oneLang('🎙️ ראיון קולי · Voice interview\nNo problem, we just keep chatting.', 'en'), '🎙️ Voice interview\nNo problem, we just keep chatting.');
+  assert.equal(oneLang("ומה המייל של גוני? לשם אשלח הזמנה. · And גוני's email? The invite goes there.", 'en'), "And גוני's email? The invite goes there.");
 });
 
 // ---- the permissions step and push (Oren, #mait, 3 Dec 2026)
@@ -926,4 +933,14 @@ test('the notebook pill shows the information-map score when the Mac sends one; 
   assert.equal(L.nbPill(s), '📓 42/100'); assert.equal(L.nbFill(s), 42);
   const old = L.notebookOf(row('📓 3/6 · not-ready\n• y'), 'u');
   assert.equal(old.score, undefined); assert.equal(L.nbPill(old), '📓 3/6'); assert.equal(L.nbFill(old), 50);
+});
+
+test('the written talk stays at its newest line unless he scrolled up to read (Oren, #mait, 14 Dec 2026)', async () => {
+  const { atEnd } = await import('../yenta/logic.mjs');
+  assert.equal(atEnd({ scrollHeight: 2000, scrollTop: 1400, clientHeight: 600 }), true);
+  assert.equal(atEnd({ scrollHeight: 2000, scrollTop: 1370, clientHeight: 600 }), true); // a finger's slack
+  assert.equal(atEnd({ scrollHeight: 2000, scrollTop: 900, clientHeight: 600 }), false); // reading higher up: left there
+  assert.equal(atEnd({ scrollHeight: 500, scrollTop: 0, clientHeight: 600 }), true); // all of it fits
+  const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /new ResizeObserver\(keepEnd\)/); assert.match(app, /visualViewport\?\.addEventListener\('resize', keepEnd\)/);
 });
