@@ -95,12 +95,16 @@ if (window.ResizeObserver) { const ro = new ResizeObserver(keepEnd); ro.observe(
 window.visualViewport?.addEventListener('resize', keepEnd);
 $('q').addEventListener('focus', () => setTimeout(keepEnd, 350)); // the keyboard slides up after the focus
 const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); toEnd(); } };
-$('kbd').onclick = () => { vnCancel(); writing(true); }; // writing instead drops a recording in progress (nothing is sent)
+// Text first (Eran's list; Oren's card, 15 Dec 2026): the written talk is home. A person who picks voice keeps it on this phone.
+const MODE_KEY = 'yenta-mode';
+const modeSet = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } };
+const voiceChosen = () => { try { return localStorage.getItem(MODE_KEY) === 'voice'; } catch { return false; } };
+$('kbd').onclick = () => { modeSet('text'); vnCancel(); writing(true); }; // writing instead drops a recording in progress (nothing is sent)
 $('friendbtn').onclick = () => send(NOMINATE);
 $('wabtn').onclick = () => { writing(true); send(WA_START); }; // 'invite on WhatsApp' (6 Dec 2026): Yenta asks who, writes one message in your voice // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
 for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
 $('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
-$('tovoice').onclick = () => writing(false);
+$('tovoice').onclick = () => { modeSet('voice'); writing(false); };
 
 // Google: the popup in a browser tab; in the installed app the page's own redirect (logic.mjs signinWay, googleAuthUrl).
 $('google').onclick = () => {
@@ -135,6 +139,7 @@ onAuthStateChanged(auth, async (user) => {
   me = { user, name: director || guest.name.trim(), guest: !director };
   $('gear').hidden = !(director || isFounder(user.email));
   say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = $('aboutbtn').hidden = false;
+  if (!voiceChosen()) writing(true); // text first
   tel('screen', 'app');
   const msgs = collection(db, 'elad-oren-rooms', ROOM, 'messages');
   const watch = (k, field) => stops.push(onSnapshot(query(msgs, where(field, '==', user.uid), limit(500)),
@@ -180,9 +185,8 @@ function draw() {
   drawSettings(); drawInvite(); drawAbout(); $('fb').hidden = false;
   drawNb(items, waiting);
   const c = $('chat'); c.textContent = '';
-  // A first visit opens straight into the voice interview (Oren, 3 Dec 2026, #mait): the server answers with the consent
-  // line, its "yes" button is the tap that opens the microphone, and Yenta's call opens with her voice. Everyone lands on
-  // Yenta's face with the big mic (voice first); the written talk is one tap away ("write instead").
+  // A first visit opens the interview: the server answers with the consent line. Since 15 Dec 2026 everyone lands in the
+  // written talk (text first, Eran's list); her face and the big mic are one tap away (the mic inside the box).
   // only once the send can go: a draw while another line still waits (push-tel, notebook) used to mark it opened and never send
   formTick(items); // the short form (everyone without a saved form) holds the first interview and the permissions step while open
   if (!fm.open && !opened && !waiting && opensInInterview({ loaded: loaded.a && loaded.b, items })) { opened = true; $('go').disabled = false; send(INTERVIEW_START).then((ok) => { if (!ok) opened = false; }); }
