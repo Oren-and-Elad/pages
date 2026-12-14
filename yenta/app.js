@@ -25,7 +25,7 @@ const T = TEXT[LANG];
 document.documentElement.lang = LANG; document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr'; // the page is written en/ltr; Hebrew turns it right to left
 document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[el.dataset.t]; });
 // the language switch in the header (Oren's card, 13 Dec 2026): one tap, kept on the phone, the page reloads in it
-$('langbtn').textContent = T.langBtn; $('langbtn').title = T.langTip; $('langbtn').setAttribute('aria-label', T.langTip);
+$('langbtn').textContent = `🌐 ${T.langTip}`; $('langbtn').title = T.langTip; $('langbtn').setAttribute('aria-label', T.langTip);
 $('langbtn').onclick = () => { const other = LANG === 'he' ? 'en' : 'he'; try { localStorage.setItem(LANG_KEY, other); } catch { /* private mode */ } location.search = langSearch(location.search, other); };
 $('miclvl').setAttribute('aria-label', T.hears); $('miclvl').title = T.hears;
 document.querySelector('#in .invited').hidden = !inviteToken(location.search); // a personal invite link: say so before sign-in
@@ -189,7 +189,10 @@ function draw() {
   // a returning person (consent already given) meets the permissions step as soon as the talk is read
   if (!fm.open && !gate.passed && !gate.busy && $('perm').hidden && gateNow({ loaded: loaded.a && loaded.b, items })) runGate(null);
   const lastWaId = items.filter((x) => !x.me && x.wa).pop()?.id;
+  let prevYb = false; // her name sits above each run of her bubbles, so who said what is plain (Oren, 14 Dec 2026)
+  const who = (yb) => { if (yb && !prevYb) { const w = document.createElement('div'); w.className = 'who'; w.textContent = T.brand; c.appendChild(w); } prevYb = yb; };
   for (const x of items) {
+    who(!x.me && !x.match);
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
     if (!x.me && x.wa && x.id === lastWaId) { c.appendChild(waCard(x)); continue; } // only the newest message carries the button
     if (!x.me && x.wa) { const o = document.createElement('div'); o.className = 'yb'; o.dir = 'auto'; o.textContent = x.wa.replace(/\n?https:\/\/\S+$/, ''); c.appendChild(o); continue; }

@@ -262,7 +262,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   #app.vnmode:not(.writing) #face svg { width: 64px; } #app.vnmode.vnme-on:not(.writing) #face svg { width: 58px; } #app.vnmode.vndone:not(.writing) #face svg { width: 84px; }
   #app.writing #vnbar, #app.writing .vnme, #app.writing #vncall, #app.writing #vnbtns { display: none; }
   /* the short form first (Oren, #mait, 8 Dec 2026; form-first.md v2): one question a screen, testers or ?form=1 only */
-  body.formon header button:not(#out) { display: none !important; }
+  body.formon header button:not(#out):not(#morebtn) { display: none !important; }
   #form { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 6px 22px 22px; overflow-y: auto; }
   #form > *, #form #fbody > * { flex-shrink: 0; }
   #form .fbar { height: 3px; background: var(--soft); border-radius: 2px; overflow: hidden; } #form .fbar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .3s; }
@@ -316,14 +316,47 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   .setbtns { display: flex; gap: 8px; margin-top: 12px; }
   .setbtns button { flex: 1; height: 44px; border-radius: 12px; border: 2px solid #2B2140; font: 700 15px Heebo, sans-serif; cursor: pointer; background: #fff; }
   #setsave { background: #B3262E; color: #fff; border-color: #B3262E; }
+
+  /* The chat screen, redesigned (Oren, #mait, 14 Dec 2026: "this doesn't look like a good UI"):
+     one quiet header (name, notebook, matches, and a ⋯ menu for the rest), Yenta's bubbles soft and labelled with her
+     name, the person's bubbles in the theme's accent, and on a wide screen one framed panel instead of a strip in an empty page. */
+  header { position: relative; padding-bottom: 8px; border-bottom: 1.5px solid var(--soft); gap: 8px; flex-wrap: nowrap; }
+  #morebtn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: 800 18px/1 Heebo, sans-serif; padding: 0; flex: 0 0 36px; }
+  #more { position: absolute; top: calc(100% - 4px); inset-inline-end: 12px; z-index: 30; min-width: 210px; background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 6px; box-shadow: 4px 4px 0 var(--mus); display: grid; }
+  #more[hidden] { display: none; }
+  #more button { display: block; width: 100%; text-align: start; background: none; border: 0; border-radius: 10px; padding: 10px 12px; font: 600 15px Heebo, sans-serif; color: var(--ink); box-shadow: none; white-space: nowrap; }
+  #more button:hover, #more button:focus-visible { background: var(--soft); }
+  #chat { gap: 6px; padding: 10px 16px 14px; }
+  .yb, .ub { max-width: min(82%, 560px); font-size: 16px; line-height: 1.55; padding: 10px 14px; }
+  .yb { background: #fff; border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 10px rgba(0,0,0,.05); color: var(--ink); }
+  .ub { background: var(--mus); color: var(--ink); font-weight: 500; }
+  .who { align-self: flex-start; display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font: 800 12.5px Heebo, sans-serif; color: var(--lab); }
+  .who:before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--mus); border: 1.5px solid var(--ink); }
+  .ub + .ub, .yb + .yb { margin-top: -2px; }
+  .yb + .ub, .ub + .who, .lab + .ub { margin-top: 10px; }
+  form#ask { border-top: 1.5px solid var(--soft); background: var(--cream); }
+  form#ask textarea { border-width: 1.5px; }
+  /* a wide screen: the app is one framed panel on a calm backdrop, never a narrow strip in an empty page */
+  @media (min-width: 760px) {
+    html { background: color-mix(in srgb, var(--cream) 82%, var(--ink)); }
+    body { max-width: 760px; height: calc(100dvh - 48px); margin: 24px auto; border-radius: 24px; border: 2px solid var(--ink); box-shadow: 8px 8px 0 var(--mus); overflow: hidden; background: var(--cream); }
+    header { padding: 14px 24px 10px; }
+    #chat { padding: 14px 28px 18px; }
+    .yb, .ub { max-width: 68%; }
+    form#ask { padding: 12px 20px 14px; }
+    #reveal { max-width: 760px; }
+  }
 </style>
 </head>
 <body>
-<header><div class="wm"><span data-t="brand">Yenta</span><small class="by" data-t="by">by Cleopatra</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="aboutbtn" type="button" hidden data-t="about"></button><button id="fb" type="button" hidden aria-label="feedback" data-t="fbBtn">💬 Feedback</button><button id="langbtn" type="button" lang="">EN</button><button id="themebtn" type="button" aria-label="colours" title="צבעים · Colours">🎨</button><button id="gear" type="button" hidden aria-label="settings">⚙️</button><button id="out" type="button" hidden data-t="out"></button></header>
+<header><div class="wm"><span data-t="brand">Yenta</span><small class="by" data-t="by">by Cleopatra</small><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 19 C1 12 3 4 8 4 C10 4 11 6 11 7 C11 6 12 4 14 4 C19 4 21 12 11 19Z" fill="#E8B33A" stroke="#2B2140" stroke-width="1.8"/><path d="M2 20 Q8 14 11 19" stroke="#B3262E" stroke-width="1.8" fill="none"/></svg></div><button id="nbbtn" type="button" hidden></button><button id="matchbtn" type="button" hidden></button><button id="morebtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more">⋯</button><div id="more" role="menu" hidden><button id="aboutbtn" type="button" role="menuitem" hidden data-t="about"></button><button id="fb" type="button" role="menuitem" hidden data-t="fbBtn">💬 Feedback</button><button id="langbtn" type="button" role="menuitem" lang="">EN</button><button id="themebtn" type="button" role="menuitem" data-t="colours">🎨 Colours</button><button id="gear" type="button" role="menuitem" hidden data-t="settingsBtn">⚙️ Settings</button><button id="out" type="button" role="menuitem" hidden data-t="out"></button></div></header>
 <div id="themes" hidden><button type="button" data-th="lime" aria-label="ליים" style="background:linear-gradient(135deg,#C8F03A 50%,#2A0D36 50%)"></button><button type="button" data-th="cobalt" aria-label="קובלט" style="background:linear-gradient(135deg,#2340E0 50%,#FFB38A 50%)"></button><button type="button" data-th="riso" aria-label="ריזו" style="background:linear-gradient(135deg,#FF4FA8 50%,#007E86 50%)"></button><button type="button" data-th="kesher" aria-label="קשר" style="background:linear-gradient(135deg,#4A0D26 50%,#C6DAFC 50%)"></button><button type="button" data-th="classic" aria-label="קלאסי" style="background:linear-gradient(135deg,#B3262E 50%,#E8B33A 50%)"></button></div>
 <script>(function(){var b=document.getElementById('themebtn'),w=document.getElementById('themes'),C={lime:'#F3FAD8',cobalt:'#EEF1FF',riso:'#F6EFE2',kesher:'#C6DAFC',classic:'#FBF3E4'};
 function mark(){w.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.th===document.documentElement.dataset.theme));});}
 b.onclick=function(){w.hidden=!w.hidden;mark();};
+var mb=document.getElementById('morebtn'),mm=document.getElementById('more');function shut(){mm.hidden=true;mb.setAttribute('aria-expanded','false');}
+mb.onclick=function(e){e.stopPropagation();mm.hidden=!mm.hidden;mb.setAttribute('aria-expanded',String(!mm.hidden));};
+mm.addEventListener('click',function(){setTimeout(shut,0);});document.addEventListener('click',function(e){if(!mm.hidden&&!mm.contains(e.target)&&e.target!==mb)shut();});document.addEventListener('keydown',function(e){if(e.key==='Escape')shut();});
 w.onclick=function(e){var t=e.target.dataset&&e.target.dataset.th;if(!C[t])return;document.documentElement.dataset.theme=t;localStorage.setItem('yentaTheme',t);document.querySelector('meta[name=theme-color]').content=C[t];mark();};})();</script>
 <div id="settings" hidden><div class="setcard"><b>הגדרות קול · Voice settings</b><div class="muted">רק למייסדים · Founders only</div><div id="setbody"></div><div class="setbtns"><button id="setsave" type="button">שמירה · Save</button><button id="setclose" type="button">סגירה · Close</button></div><div id="invite" hidden><b>הזמנה · Invite</b><div class="muted">רק לדירקטורים · Directors only</div><input id="invemail" type="email" placeholder="email@gmail.com" autocomplete="off"><input id="invname" type="text" placeholder="שם · Name" maxlength="40"><div class="setbtns"><button id="invgo" type="button">הזמנה · Invite</button></div><div id="invout" class="muted"></div><textarea id="invshare" readonly hidden rows="4"></textarea><div class="setbtns"><button id="invcopy" type="button" hidden>העתקה · Copy</button></div></div></div></div>
 <section id="in">
