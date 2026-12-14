@@ -627,6 +627,9 @@ test('voice notes: the line, the clock, the transcript in commit order', () => {
   assert.equal(Y.vnLine(31, '  שלום   לך '), '🎙️ 0:31 · שלום לך');
   assert.equal(Y.vnLine(400, 'x'), '🎙️ 3:00 · x');
   assert.equal(Y.vnLine(5, '   '), '');
+  assert.equal(Y.vnLine(31, 'hi there', 'en'), '🎙️ 0:31 en · hi there'); // her reply speaks the screen's language (14 Dec 2026)
+  assert.equal(Y.vnLine(31, 'שלום', 'xx'), '🎙️ 0:31 · שלום');
+  assert.deepEqual(Y.vnoteOf('🎙️ 0:31 en · hi there'), { clock: '0:31', text: 'hi there' });
   assert.ok(Y.vnLine(10, 'א'.repeat(5000)).length <= Y.TEXT_MAX - 10);
   let st = Y.vnSegs0();
   for (const e of [

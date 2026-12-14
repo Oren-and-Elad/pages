@@ -673,8 +673,10 @@ export function vnAnswer(rows, uid, qid) {
 // the voice-note line: m:ss and the words; the whole line fits the message cap
 export const VN_MAX_SEC = 180; // three minutes a note
 export const clockOf = (sec) => { const s = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-export const vnLine = (sec, words) => { const w = String(words || '').replace(/\s+/g, ' ').trim(); return w ? `🎙️ ${clockOf(Math.min(sec, VN_MAX_SEC))} · ${w}`.slice(0, TEXT_MAX - 10) : ''; };
-const VNOTE = /^🎙️?\s(\d{1,2}:[0-5]\d)\s·\s([\s\S]+)$/u;
+// the screen's language rides after the clock (`🎙️ 0:31 en · …`) so her spoken reply is in it (Oren, 14 Dec 2026: "she speaks
+// Hebrew aloud though I asked English"); the server reads it, an old line without it still reads.
+export const vnLine = (sec, words, lang = '') => { const w = String(words || '').replace(/\s+/g, ' ').trim(); const l = lang === 'en' || lang === 'he' ? ` ${lang}` : ''; return w ? `🎙️ ${clockOf(Math.min(sec, VN_MAX_SEC))}${l} · ${w}`.slice(0, TEXT_MAX - 10) : ''; };
+const VNOTE = /^🎙️?\s(\d{1,2}:[0-5]\d)(?:\s(?:en|he))?\s·\s([\s\S]+)$/u;
 export function vnoteOf(text) { const m = VNOTE.exec(String(text || '').trim()); return m ? { clock: m[1], text: m[2].trim() } : null; }
 // vnSegs — the transcript of one recording, from the session's events, in the order the audio was committed.
 // st = { order: [item ids], text: { id: words }, open: Set of ids still being transcribed }
