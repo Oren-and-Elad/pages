@@ -337,7 +337,7 @@ async function call(key) {
     dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } onEvent(e); };
     dc.onclose = () => { if (pc !== p) return; if (p.lost) dropped(p, 'dc'); else hangUp(true); };
     step = 'offer'; const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/sdp' } });
+    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${key}`, 'content-type': 'application/sdp' } });
     status = r.status;
     if (!r.ok) { code = callErrCode(await r.text().catch(() => '')); throw new Error(String(r.status)); }
     step = 'answer'; await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
@@ -534,7 +534,7 @@ async function vnStart() {
     dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } if (p === vn.pc) vn.segs = vnSegs(vn.segs, e); };
     const open = new Promise((ok) => { dc.onopen = () => ok(true); setTimeout(() => ok(false), 10000); });
     step = 'offer'; const offer = await p.createOffer(); await p.setLocalDescription(offer);
-    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, headers: { authorization: `Bearer ${got.key}`, 'content-type': 'application/sdp' } });
+    step = 'post'; const r = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', body: offer.sdp, signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${got.key}`, 'content-type': 'application/sdp' } });
     if (!r.ok) throw new Error(`post ${r.status}`);
     step = 'answer'; await p.setRemoteDescription({ type: 'answer', sdp: await r.text() });
     step = 'open'; if (!(await open)) throw new Error('channel');
