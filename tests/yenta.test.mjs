@@ -994,3 +994,10 @@ test('one tap (Oren, 15 Dec 2026): the mic in the chat box turns to voice AND st
   const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   assert.match(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\); writing\(false\); \$\('mic'\)\.onclick\(\); \};/);
 });
+
+test('a voice note never hangs on "connecting" (Oren, 15 Dec 2026): every wait before recording is bounded', async () => {
+  const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /waitFor\(\(\) => vnAnswer\([^)]*\), 30000\)/, 'the Mac\'s key: 30 s');
+  assert.equal((app.match(/realtime\/calls', \{ method: 'POST', body: offer\.sdp, signal: AbortSignal\.timeout\(15000\)/g) || []).length, 2, 'both voice lines: 15 s');
+  assert.equal((app.match(/realtime\/calls', \{ method: 'POST', body: offer\.sdp, headers/g) || []).length, 0, 'no unbounded voice line');
+});
