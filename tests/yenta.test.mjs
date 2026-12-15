@@ -969,7 +969,7 @@ test('text first (Eran\'s list; Oren\'s card, 15 Dec 2026): the written talk is 
   const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   const html = fs.readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
   assert.match(app, /if \(!voiceChosen\(\)\) writing\(true\);/, 'the app opens in the written talk unless voice was chosen');
-  assert.match(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\);/, 'the mic in the box remembers voice');
+  assert.doesNotMatch(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\);/, 'the mic in the box records in the box and keeps the written talk (Oren\'s card "א", 15 Dec 2026)');
   assert.match(app, /\$\('kbd'\)\.onclick = \(\) => \{ modeSet\('text'\);/, '"write" remembers text');
   assert.match(html, /#app\.writing #face \{ display: none; \}/, 'no drawn face over the written talk');
   assert.doesNotMatch(html, /#app\.writing #dock, /, 'the dock stays: invite, date and friend remain reachable while writing');
@@ -990,9 +990,16 @@ test('text first, permissions (15 Dec 2026): no microphone step on arrival; the 
   assert.doesNotMatch(app, /runGate\(gate\.then\)/, 'a re-check keeps whether the mic was wanted');
 });
 
-test('one tap (Oren, 15 Dec 2026): the mic in the chat box turns to voice AND starts recording, no second tap', async () => {
+test('one tap (Oren, 15 Dec 2026): the mic in the chat box starts recording at once, in the box ("א", the screen stays)', async () => {
   const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
-  assert.match(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\); writing\(false\); \$\('mic'\)\.onclick\(\); \};/);
+  const html = (await import('node:fs')).readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
+  const tap = app.match(/\$\('tovoice'\)\.onclick = \(\) => \{[\s\S]*?\n\};/)[0];
+  assert.match(tap, /vnStart\(\)/, 'the tap records');
+  assert.doesNotMatch(tap, /writing\(false\)|modeSet\('voice'\)/, 'the written talk stays on screen');
+  assert.match(app, /\$\('recsend'\)\.onclick = \(\) => vnStop\(\)/, '➤ sends');
+  assert.match(app, /\$\('reccancel'\)\.onclick = \(\) => vnCancel\(\)/, '✕ drops it');
+  assert.match(html, /<form id="ask"[^>]*>[\s\S]*id="recbox"[\s\S]*<\/form>/, 'the bar lives inside the box');
+  assert.match(html, /form#ask\.rec textarea, form#ask\.rec #go, form#ask\.rec #tovoice \{ display: none; \}/);
 });
 
 test('a voice note never hangs on "connecting" (Oren, 15 Dec 2026): every wait before recording is bounded', async () => {
@@ -1038,4 +1045,21 @@ test('the voice note holds what he said while the line connects, then sends it a
   assert.deepEqual(sent, [20, 21, 22, 23, 30, 31, 32, 33]);
   assert.deepEqual(said, ['drained']);
   tick([[]]); assert.deepEqual(said, ['drained']); // once
+});
+
+// the voice note in the written talk's box (Oren's card, #mait, 15 Dec 2026, "א. inside the box, like WhatsApp")
+test('boxRec: the box is a recording bar from the tap until the note is sent; ➤ works only while recording', () => {
+  assert.deepEqual(Y.boxRec('idle'), { on: false, rec: false, sending: false });
+  assert.deepEqual(Y.boxRec(undefined), { on: false, rec: false, sending: false });
+  for (const s of ['key', 'conn']) assert.deepEqual(Y.boxRec(s), { on: true, rec: false, sending: false });
+  assert.deepEqual(Y.boxRec('rec'), { on: true, rec: true, sending: false });
+  assert.deepEqual(Y.boxRec('stop'), { on: true, rec: false, sending: true });
+  for (const l of ['he', 'en']) for (const k of ['recHint', 'recSending', 'recSend', 'recCancel']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
+});
+test('waveNext: the newest level joins at the end, the oldest falls off, levels stay 0..1', () => {
+  assert.deepEqual(Y.waveNext([], 0.5), [0.5]);
+  assert.deepEqual(Y.waveNext([0.1, 0.2], 7, 2), [0.2, 1]);
+  assert.deepEqual(Y.waveNext(null, -1), [0]);
+  let w = []; for (let i = 0; i < 40; i++) w = Y.waveNext(w, i / 40);
+  assert.equal(w.length, Y.WAVE_BARS); assert.equal(w[w.length - 1], 39 / 40);
 });

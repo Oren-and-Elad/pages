@@ -774,6 +774,22 @@ export const VN_TEXT = {
   en: { vnTap: 'Tap and talk, as long as you like', vnRec: 'Recording… tap again to finish', vnConn: 'Connecting…', vnWait: 'One moment, Yenta is listening…', vnLater: 'Continue later', vnAsks: 'Yenta asks', vnNow: 'And now', vnAgain: 'Hear again', vnEmpty: "I didn't hear anything this time. Try again, closer to the phone, or write to me.", vnFail: "The recording didn't work. Try again, or write to me.", vnTapHear: 'Tap to hear Yenta', vnToday: (n) => `Question ${n} today`, vnCallT: '📞 A short call with Yenta', vnCallS: 'One question, up to 2 minutes.', vnCallGo: 'Talk now, 2 minutes', vnCallVn: 'Answer with a voice note' },
 };
 Object.assign(TEXT.he, VN_TEXT.he); Object.assign(TEXT.en, VN_TEXT.en); // one T table on the page
+// The voice note in the written talk's box (Oren's card, #mait, 15 Dec 2026: "א. inside the box, like WhatsApp"). The mic
+// beside the box records there and then: the box turns into a recording bar (a red dot, the clock, a moving wave), ➤ sends
+// and ✕ drops it; the screen does not change. boxRec says what the box shows for the note's state (app.js vn.state).
+export const BOX_TEXT = {
+  he: { recHint: 'מקליטה · ➤ שולח לינטה · ✕ מבטל', recSending: 'שולחת לינטה…', recSend: 'לשלוח', recCancel: 'לבטל' },
+  en: { recHint: 'Recording · ➤ sends to Yenta · ✕ cancels', recSending: 'Sending to Yenta…', recSend: 'Send', recCancel: 'Cancel' },
+};
+Object.assign(TEXT.he, BOX_TEXT.he); Object.assign(TEXT.en, BOX_TEXT.en);
+export function boxRec(state) {
+  const s = String(state || 'idle');
+  if (s === 'idle') return { on: false, rec: false, sending: false };
+  return { on: true, rec: s === 'rec', sending: s === 'stop' };
+}
+// waveNext — the bar's wave: the newest level (0..1, micLevel) joins on the right, the oldest falls off, `n` bars at most
+export const WAVE_BARS = 24;
+export const waveNext = (bars, level, n = WAVE_BARS) => [...(bars || []), Math.max(0, Math.min(1, Number(level) || 0))].slice(-n);
 // SILENT — a tiny silent WAV: played on the tap that starts or stops a recording, so the phone lets her voice play
 // later, when her reply arrives (iOS allows a later play only on an element a tap already played)
 export const SILENT = (() => {
