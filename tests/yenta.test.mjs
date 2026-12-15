@@ -1001,3 +1001,16 @@ test('a voice note never hangs on "connecting" (Oren, 15 Dec 2026): every wait b
   assert.equal((app.match(/realtime\/calls', \{ method: 'POST', body: offer\.sdp, signal: AbortSignal\.timeout\(15000\)/g) || []).length, 2, 'both voice lines: 15 s');
   assert.equal((app.match(/realtime\/calls', \{ method: 'POST', body: offer\.sdp, headers/g) || []).length, 0, 'no unbounded voice line');
 });
+
+test('voClaim: one reply is played by one open page only (two tabs used to play it twice)', async () => {
+  const { voClaim } = await import('../yenta/logic.mjs');
+  const a = voClaim(null, 'm1');
+  assert.equal(a.ok, true);
+  const b = voClaim(a.next, 'm1'); // the second tab, same reply
+  assert.equal(b.ok, false);
+  assert.equal(voClaim(b.next, 'm2').ok, true);
+  assert.equal(voClaim('not json', 'm3').ok, true);
+  assert.equal(voClaim(null, '').ok, false);
+  let s = null; for (let i = 0; i < 40; i++) s = voClaim(s, `k${i}`).next;
+  assert.equal(JSON.parse(s).length, 30);
+});
