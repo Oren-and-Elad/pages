@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -236,7 +236,7 @@ function draw() {
   if ($('app').classList.contains('writing')) toEnd(); else $('stage').scrollTop = 0;
   keepQ();
   if (!primed) { if (loaded.a && loaded.b) { items.forEach((x) => known.add(x.id)); primed = true; } return; }
-  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); else if (x.vo && !pc) playVo(x.vo); }
+  for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); else if (x.vo && !pc) playOnce(x.id, x.vo); }
 }
 
 const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
@@ -448,6 +448,15 @@ function playVo(b64) {
   try { voAudio.pause(); } catch { /* idle */ }
   voAudio.src = src;
   voAudio.play().then(() => { if ($('msg').textContent === T.vnTapHear) say(''); }).catch(() => { say(T.vnTapHear); $('msg').onclick = () => { $('msg').onclick = null; say(''); voAudio.play().catch(() => {}); }; });
+}
+// playOnce — her reply's voice, from one open page only: the page in view claims it at once, a page in the background
+// waits a moment so the one in view wins; the claim is read and written under one cross-tab lock (voClaim, logic.mjs)
+async function playOnce(id, b64) {
+  if (document.hidden) await sleep(1500);
+  const claim = () => { try { const r = voClaim(localStorage.getItem(VO_PLAYED_KEY), id); localStorage.setItem(VO_PLAYED_KEY, r.next); return r.ok; } catch { return true; } };
+  let ok = true;
+  try { ok = navigator.locks ? await navigator.locks.request(VO_PLAYED_KEY, claim) : claim(); } catch { ok = claim(); }
+  if (ok) playVo(b64);
 }
 // drawSay — her bubble in voice-note mode: what she said, then the question in red under "Yenta asks" / "and now", and
 // "hear again" when the message carries her voice

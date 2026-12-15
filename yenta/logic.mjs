@@ -181,6 +181,17 @@ export function unheard(items, known) {
   return (items || []).filter((x) => !x.me && !known.has(x.id));
 }
 
+// voClaim — her voice is played by one open page only (Oren, #mait, 15 Dec 2026: "the voice was doubled" — two open
+// tabs each played the same reply). `prev` is the shared list of reply ids already played (localStorage, read and
+// written under one cross-tab lock); the first page to claim an id plays it, every other page stays quiet. Keeps 30 ids.
+export const VO_PLAYED_KEY = 'yenta-vo-played';
+export function voClaim(prev, id) {
+  let ids = []; try { ids = JSON.parse(prev || '[]'); } catch { ids = []; }
+  if (!Array.isArray(ids)) ids = [];
+  if (!id || ids.includes(id)) return { ok: false, next: JSON.stringify(ids) };
+  return { ok: true, next: JSON.stringify([...ids, id].slice(-30)) };
+}
+
 // ---- the opening (Oren, 3 Dec 2026, #mait): a first-time person lands in the voice interview, a returning one in the chat
 // opensInInterview — true once both sides are read and the person has no conversation yet (a first visit).
 export function opensInInterview({ loaded, items }) {
