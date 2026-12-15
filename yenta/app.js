@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, boxRec, waveNext, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -104,7 +104,15 @@ $('friendbtn').onclick = () => send(NOMINATE);
 $('wabtn').onclick = () => { writing(true); send(WA_START); }; // 'invite on WhatsApp' (6 Dec 2026): Yenta asks who, writes one message in your voice // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
 for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
 $('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
-$('tovoice').onclick = () => { modeSet('voice'); writing(false); $('mic').onclick(); }; // one tap: the mic in the box starts recording at once (Oren, 15 Dec 2026)
+// the mic beside the box records right there: the box becomes the recording bar, the screen stays (Oren's card, 15 Dec 2026, "א")
+$('tovoice').onclick = () => {
+  if (pc || vn.state !== 'idle') return;
+  if (!gate.passed || !gate.mic) { runGate(() => { writing(true); vnStart(); }, true); return; }
+  vnStart();
+};
+$('recsend').onclick = () => vnStop();
+$('reccancel').onclick = () => vnCancel();
+$('recsend').setAttribute('aria-label', T.recSend); $('reccancel').setAttribute('aria-label', T.recCancel);
 
 // Google: the popup in a browser tab; in the installed app the page's own redirect (logic.mjs signinWay, googleAuthUrl).
 $('google').onclick = () => {
@@ -477,6 +485,7 @@ function drawSay(st, lastY) {
 }
 // drawVn — the bar, his last note, the mic's state, the clock, and screen 3 (today's three done: the short-call card)
 function drawVn(waiting = false) {
+  drawBox();
   const st = pc ? null : vn.stage; const busy = vn.state !== 'idle'; const rec = vn.state === 'rec';
   const writingOn = $('app').classList.contains('writing');
   const on = !!st && vn.later !== st.id;
@@ -514,9 +523,28 @@ function keepQ() {
   const over = target.getBoundingClientRect().bottom - $('stage').getBoundingClientRect().bottom + 8;
   if (over > 0) $('stage').scrollTop += over;
 }
-function vnTickClock() { $('vnclock').textContent = clockOf((Date.now() - vn.t0) / 1000); }
+function vnTickClock() { $('vnclock').textContent = $('recclock').textContent = clockOf((Date.now() - vn.t0) / 1000); }
+// the box's recording bar (logic.mjs boxRec): shown while a note is on its way, with its clock and a wave of his voice
+let wave = []; let waveM = null; let waveT = null;
+function drawBox() {
+  const b = boxRec(vn.state);
+  $('ask').classList.toggle('rec', b.on); $('recbox').hidden = !b.on; $('recbox').classList.toggle('sending', b.sending);
+  $('recsend').disabled = !b.rec;
+  $('reccap').textContent = b.sending ? T.recSending : T.recHint;
+  if (!b.on) $('recclock').textContent = clockOf(0);
+}
+function drawWave() {
+  const w = $('recwave');
+  while (w.children.length < wave.length) w.appendChild(document.createElement('i'));
+  [...w.children].forEach((x, i) => { x.style.height = `${4 + Math.round(22 * (wave[i] || 0))}px`; });
+}
+function waveStart(stream) {
+  waveStop();
+  try { waveM = analyse(stream); const m = waveM; waveT = setInterval(() => { if (waveM !== m) return; wave = waveNext(wave, micLevel(m.peak())); drawWave(); }, 90); } catch { waveM = null; }
+}
+function waveStop() { clearInterval(waveT); waveT = null; try { waveM?.ctx.close(); } catch { /* closed */ } waveM = null; wave = []; $('recwave').textContent = ''; }
 function vnReset() {
-  clearInterval(vn.tick); clearTimeout(vn.maxT);
+  clearInterval(vn.tick); clearTimeout(vn.maxT); waveStop();
   try { vn.pc?.close(); } catch { /* closed */ }
   try { vn.hold?.ctx.close(); } catch { /* closed */ }
   vn.stream?.getTracks().forEach((t) => t.stop());
@@ -540,7 +568,7 @@ async function vnHold(ctx, stream) {
 }
 function vnBeginRec() {
   vn.state = 'rec'; vn.t0 = Date.now(); vnTickClock(); vn.tick = setInterval(vnTickClock, 250);
-  vn.maxT = setTimeout(vnStop, VN_MAX_SEC * 1000);
+  vn.maxT = setTimeout(vnStop, VN_MAX_SEC * 1000); waveStart(vn.stream);
   tel('step', 'vn:rec'); drawVn();
 }
 async function vnStart() {
@@ -590,7 +618,7 @@ async function vnConnect() {
 async function vnStop() {
   if (vn.state !== 'rec') return;
   const sec = (Date.now() - vn.t0) / 1000; const h = vn.hold;
-  vn.state = 'stop'; clearInterval(vn.tick); clearTimeout(vn.maxT); unlockAudio(); drawVn();
+  vn.state = 'stop'; clearInterval(vn.tick); clearTimeout(vn.maxT); clearInterval(waveT); unlockAudio(); drawVn();
   h?.node.port.postMessage('stop'); // the mic ends here; what is held still goes out
   if (!(await vn.ready) || vn.cancel) return; // a line that failed has already said so
   const p = vn.pc;
