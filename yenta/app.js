@@ -204,6 +204,7 @@ function draw() {
   let prevYb = false; // her name sits above each run of her bubbles, so who said what is plain (Oren, 14 Dec 2026)
   const who = (yb) => { if (yb && !prevYb) { const w = document.createElement('div'); w.className = 'who'; w.textContent = T.brand; c.appendChild(w); } prevYb = yb; };
   for (const x of items) {
+    if (x.me && (x.text === INTERVIEW_START || x.text === SHORT_START)) continue; // the page's own start line, never typed by the person (and two languages): not drawn (Johnny's walk, 15 Dec 2026)
     who(!x.me && !x.match);
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
     if (!x.me && x.wa && x.id === lastWaId) { c.appendChild(waCard(x)); continue; } // only the newest message carries the button

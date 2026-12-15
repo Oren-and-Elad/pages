@@ -1063,3 +1063,8 @@ test('waveNext: the newest level joins at the end, the oldest falls off, levels 
   let w = []; for (let i = 0; i < 40; i++) w = Y.waveNext(w, i / 40);
   assert.equal(w.length, Y.WAVE_BARS); assert.equal(w[w.length - 1], 39 / 40);
 });
+
+test('the start line the page sends by itself is never drawn as if the person typed it (Johnny, English, 15 Dec 2026)', () => {
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(x\.me && \(x\.text === INTERVIEW_START \|\| x\.text === SHORT_START\)\) continue;/);
+});
