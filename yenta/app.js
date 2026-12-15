@@ -104,7 +104,7 @@ $('friendbtn').onclick = () => send(NOMINATE);
 $('wabtn').onclick = () => { writing(true); send(WA_START); }; // 'invite on WhatsApp' (6 Dec 2026): Yenta asks who, writes one message in your voice // 'recommend a friend' (6 Dec 2026): Yenta asks a few short questions
 for (const c of ['approve', 'fix', 'delete']) $(`n${c}`).onclick = async () => { $('nom').hidden = true; await send(nomLine(c)); };
 $('datebtn').onclick = () => send(DATE_START); // 'I have a date': Yenta asks a few short questions, then 2-3 honest tips
-$('tovoice').onclick = () => { modeSet('voice'); writing(false); };
+$('tovoice').onclick = () => { modeSet('voice'); writing(false); $('mic').onclick(); }; // one tap: the mic in the box starts recording at once (Oren, 15 Dec 2026)
 
 // Google: the popup in a browser tab; in the installed app the page's own redirect (logic.mjs signinWay, googleAuthUrl).
 $('google').onclick = () => {

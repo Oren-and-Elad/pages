@@ -989,3 +989,8 @@ test('text first, permissions (15 Dec 2026): no microphone step on arrival; the 
   assert.match(app, /if \(!gate\.passed \|\| !gate\.mic\) \{ runGate\(\(\) => \$\('mic'\)\.onclick\(\), true\)/, 'the mic tap asks for the mic');
   assert.doesNotMatch(app, /runGate\(gate\.then\)/, 'a re-check keeps whether the mic was wanted');
 });
+
+test('one tap (Oren, 15 Dec 2026): the mic in the chat box turns to voice AND starts recording, no second tap', async () => {
+  const app = (await import('node:fs')).readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\$\('tovoice'\)\.onclick = \(\) => \{ modeSet\('voice'\); writing\(false\); \$\('mic'\)\.onclick\(\); \};/);
+});
