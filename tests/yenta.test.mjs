@@ -1014,3 +1014,28 @@ test('voClaim: one reply is played by one open page only (two tabs used to play 
   let s = null; for (let i = 0; i < 40; i++) s = voClaim(s, `k${i}`).next;
   assert.equal(JSON.parse(s).length, 30);
 });
+
+// the voice note records from the tap (Oren's card, #mait, 15 Dec 2026): the holding line keeps every sample until 'go',
+// then sends them oldest first with no gap, and says 'drained' once after 'stop' when the last held sample went out
+test('the voice note holds what he said while the line connects, then sends it all in order', () => {
+  let Proc; const said = [];
+  class AudioWorkletProcessor { constructor() { this.port = { postMessage: (m) => said.push(m), onmessage: null }; } }
+  new Function('AudioWorkletProcessor', 'registerProcessor', Y.VN_FIFO_SRC)(AudioWorkletProcessor, (name, C) => { assert.equal(name, Y.VN_FIFO); Proc = C; });
+  const f = new Proc();
+  const frame = (v) => [[Float32Array.from({ length: 4 }, (_, i) => v + i)]];
+  const out = () => [[new Float32Array(4)]];
+  const sent = [];
+  const tick = (input) => { const o = out(); assert.equal(f.process(input, o), true); sent.push(...o[0][0]); };
+  tick(frame(0)); tick(frame(10)); // before the line: silence out, both frames held
+  assert.deepEqual(sent, [0, 0, 0, 0, 0, 0, 0, 0]); sent.length = 0;
+  f.port.onmessage({ data: 'go' });
+  tick(frame(20)); tick(frame(30));
+  assert.deepEqual(sent, [0, 1, 2, 3, 10, 11, 12, 13]); sent.length = 0; // oldest first, nothing lost
+  f.port.onmessage({ data: 'stop' });
+  tick(frame(99)); // the mic is closed: not kept
+  assert.deepEqual(said, []);
+  tick([[]]);
+  assert.deepEqual(sent, [20, 21, 22, 23, 30, 31, 32, 33]);
+  assert.deepEqual(said, ['drained']);
+  tick([[]]); assert.deepEqual(said, ['drained']); // once
+});

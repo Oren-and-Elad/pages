@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -434,7 +434,7 @@ const elCall = (url) => sockCall({ url, rate: 16000,
 // arrive as `…transcription.completed` events, put together in commit order. The note goes as an ordinary message,
 // `🎙️ m:ss · <words>`; nothing heard → she says so and nothing is sent. Her reply carries her voice (`[vo:]`), played at
 // once (the tap allowed it); a refused play says "tap to hear". Three minutes at most a note.
-const vn = { state: 'idle', stream: null, pc: null, dc: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null, cancel: false, items: [], stage: null, later: '' };
+const vn = { state: 'idle', stream: null, pc: null, dc: null, hold: null, ready: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null, cancel: false, items: [], stage: null, later: '' };
 const MIC_SVG = $('mic').innerHTML;
 const STOP_SVG = '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="3" width="16" height="16" rx="3" fill="#fff"/></svg>';
 const voAudio = new Audio(); voAudio.playsInline = true;
@@ -518,27 +518,58 @@ function vnTickClock() { $('vnclock').textContent = clockOf((Date.now() - vn.t0)
 function vnReset() {
   clearInterval(vn.tick); clearTimeout(vn.maxT);
   try { vn.pc?.close(); } catch { /* closed */ }
+  try { vn.hold?.ctx.close(); } catch { /* closed */ }
   vn.stream?.getTracks().forEach((t) => t.stop());
-  Object.assign(vn, { state: 'idle', stream: null, pc: null, dc: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null });
+  Object.assign(vn, { state: 'idle', stream: null, pc: null, dc: null, hold: null, ready: null, segs: vnSegs0(), t0: 0, tick: null, maxT: null });
   if (me) draw(); else drawVn();
 }
 function vnCancel() { if (vn.state === 'idle') return; vn.cancel = true; tel('step', 'vn:cancel'); vnReset(); }
+// vnCtx — the holding line's AudioContext, made inside the tap (before any await) so a phone lets it run; null where the
+// browser has no AudioWorklet, and then the note records only once the line is open, as before
+function vnCtx() {
+  try { const C = window.AudioContext || window.webkitAudioContext; const ctx = new C(); if (!ctx.audioWorklet) { ctx.close(); return null; } ctx.resume().catch(() => {}); return ctx; } catch { return null; }
+}
+async function vnHold(ctx, stream) {
+  const url = URL.createObjectURL(new Blob([VN_FIFO_SRC], { type: 'text/javascript' }));
+  try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+  const node = new AudioWorkletNode(ctx, VN_FIFO); const dest = ctx.createMediaStreamDestination();
+  ctx.createMediaStreamSource(stream).connect(node); node.connect(dest);
+  const h = { ctx, node, track: dest.stream.getAudioTracks()[0], drained: false };
+  node.port.onmessage = (e) => { if (e.data === 'drained') h.drained = true; };
+  return h;
+}
+function vnBeginRec() {
+  vn.state = 'rec'; vn.t0 = Date.now(); vnTickClock(); vn.tick = setInterval(vnTickClock, 250);
+  vn.maxT = setTimeout(vnStop, VN_MAX_SEC * 1000);
+  tel('step', 'vn:rec'); drawVn();
+}
 async function vnStart() {
   if (vn.state !== 'idle' || pc || !me) return;
   say(''); unlockAudio(); vn.cancel = false;
   vn.state = 'key'; drawVn();
+  const ctx = vnCtx();
   try { vn.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { vnReset(); say('אין גישה למיקרופון. אשרו מיקרופון לאתר ונסו שוב. · Allow the microphone for this site and try again.'); return; }
-  let ask = '';
-  try { ask = (await post(VN_KEY)).id; } catch { vnReset(); say(T.vnFail); return; }
-  const got = await waitFor(() => vnAnswer(rows.b, me?.user.uid, ask), 30000);
+  catch { try { ctx?.close(); } catch { /* closed */ } vnReset(); say('אין גישה למיקרופון. אשרו מיקרופון לאתר ונסו שוב. · Allow the microphone for this site and try again.'); return; }
+  if (ctx) vn.hold = await vnHold(ctx, vn.stream).catch(() => null);
+  if (vn.hold && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), sleep(500)]);
+  if (ctx && (!vn.hold || ctx.state !== 'running')) { try { ctx.close(); } catch { /* closed */ } vn.hold = null; tel('step', 'vn:no-hold', { ok: false }); } // a phone that kept it asleep records as before
   if (vn.cancel) return;
-  if (!got?.key) { tel('step', got ? 'vn:refused' : 'vn:no-key', { ok: false }); vnReset(); if (!got) say(T.vnFail); return; } // a cap line is her own message, shown on the stage
-  vn.state = 'conn'; drawVn();
+  if (vn.hold) vnBeginRec(); // he talks from the tap; the line opens behind him
+  vn.ready = vnConnect();
+  if (await vn.ready && !vn.hold && !vn.cancel) vnBeginRec();
+}
+// vnConnect — the key and the line; true once the line is open (the held words start going out), false after it said why
+async function vnConnect() {
+  let ask = '';
+  try { ask = (await post(VN_KEY)).id; } catch { vnReset(); say(T.vnFail); return false; }
+  const got = await waitFor(() => vnAnswer(rows.b, me?.user.uid, ask), 30000);
+  if (vn.cancel) return false;
+  if (!got?.key) { tel('step', got ? 'vn:refused' : 'vn:no-key', { ok: false }); vnReset(); if (!got) say(T.vnFail); return false; } // a cap line is her own message, shown on the stage
+  if (!vn.hold) { vn.state = 'conn'; drawVn(); }
   let step = 'pc';
   try {
     const p = new RTCPeerConnection(); vn.pc = p;
-    p.addTrack(vn.stream.getAudioTracks()[0], vn.stream);
+    p.addTrack(vn.hold ? vn.hold.track : vn.stream.getAudioTracks()[0]);
     const dc = p.createDataChannel('oai-events'); vn.dc = dc;
     dc.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch { return; } if (p === vn.pc) vn.segs = vnSegs(vn.segs, e); };
     const open = new Promise((ok) => { dc.onopen = () => ok(true); setTimeout(() => ok(false), 10000); });
@@ -548,18 +579,22 @@ async function vnStart() {
     step = 'answer'; await p.setRemoteDescription({ type: 'answer', sdp: await r.text() });
     step = 'open'; if (!(await open)) throw new Error('channel');
   } catch (e) {
-    if (vn.cancel) return;
-    tel('step', `vn:fail-${step}`, { ok: false }); vnReset(); say(T.vnFail); return;
+    if (vn.cancel) return false;
+    tel('step', `vn:fail-${step}`, { ok: false }); vnReset(); say(T.vnFail); return false;
   }
-  if (vn.cancel) return;
-  vn.state = 'rec'; vn.t0 = Date.now(); vnTickClock(); vn.tick = setInterval(vnTickClock, 250);
-  vn.maxT = setTimeout(vnStop, VN_MAX_SEC * 1000);
-  tel('step', 'vn:rec'); drawVn();
+  if (vn.cancel) return false;
+  vn.hold?.node.port.postMessage('go');
+  tel('step', 'vn:open', { ms: vn.t0 ? Date.now() - vn.t0 : 0 });
+  return true;
 }
 async function vnStop() {
   if (vn.state !== 'rec') return;
-  const p = vn.pc; const sec = (Date.now() - vn.t0) / 1000;
+  const sec = (Date.now() - vn.t0) / 1000; const h = vn.hold;
   vn.state = 'stop'; clearInterval(vn.tick); clearTimeout(vn.maxT); unlockAudio(); drawVn();
+  h?.node.port.postMessage('stop'); // the mic ends here; what is held still goes out
+  if (!(await vn.ready) || vn.cancel) return; // a line that failed has already said so
+  const p = vn.pc;
+  if (h) await waitFor(() => h.drained || p !== vn.pc, 60000); // the held words are still going out
   await sleep(700); // the last words are still on their way over the line
   try { vn.dc.send(JSON.stringify({ type: 'input_audio_buffer.commit' })); } catch { /* closed: what was committed stays */ }
   const t1 = Date.now();

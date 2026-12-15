@@ -684,6 +684,33 @@ export function vnAnswer(rows, uid, qid) {
 }
 // the voice-note line: m:ss and the words; the whole line fits the message cap
 export const VN_MAX_SEC = 180; // three minutes a note
+// VN_FIFO_SRC — the voice note's holding line (Oren's card, #mait, 15 Dec 2026: "the mic opens at once, not after a
+// second or two of connecting"). The tap records at once: an AudioWorklet keeps every sample from the first one, and
+// plays them out to the line only after 'go' (the transcription line is open), oldest first, so nothing said while it
+// connected is lost; the note runs that much behind, and after 'stop' (no more mic) it says 'drained' once the last held
+// sample has gone out. Loaded in app.js from a Blob; tests/yenta.test.mjs runs it with a stand-in processor.
+export const VN_FIFO = 'vn-fifo';
+export const VN_FIFO_SRC = `class VnFifo extends AudioWorkletProcessor {
+  constructor() { super(); this.q = []; this.head = 0; this.go = false; this.shut = false; this.told = false;
+    this.port.onmessage = (e) => { if (e.data === 'go') this.go = true; else if (e.data === 'stop') this.shut = true; }; }
+  process(ins, outs) {
+    const i = ins[0] && ins[0][0];
+    if (i && i.length && !this.shut) this.q.push(new Float32Array(i));
+    const o = outs[0] && outs[0][0];
+    if (this.go && o) {
+      let n = 0;
+      while (n < o.length && this.q.length) {
+        const c = this.q[0]; const k = Math.min(o.length - n, c.length - this.head);
+        o.set(c.subarray(this.head, this.head + k), n); n += k; this.head += k;
+        if (this.head >= c.length) { this.q.shift(); this.head = 0; }
+      }
+      if (this.shut && !this.q.length && !this.told) { this.told = true; this.port.postMessage('drained'); }
+    }
+    return true;
+  }
+}
+registerProcessor('${'vn-fifo'}', VnFifo);
+`;
 export const clockOf = (sec) => { const s = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 // the screen's language rides after the clock (`🎙️ 0:31 en · …`) so her spoken reply is in it (Oren, 14 Dec 2026: "she speaks
 // Hebrew aloud though I asked English"); the server reads it, an old line without it still reads.
