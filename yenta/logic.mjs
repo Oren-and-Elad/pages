@@ -1060,3 +1060,26 @@ export const FORM_TEXT = {
 };
 // formOptLabel — one option's words, in the person's gender
 export const formOptLabel = (lang, key, v, gender) => gf(FORM_TEXT[lang === 'en' ? 'en' : 'he'][key]?.o?.[v] ?? v, gender);
+
+// ---- a chat that feels human (Oren, #mait, 16 Dec 2026: "the message is really being written"). Pure rules.
+// bubbles — one answer of hers, split where she left a blank line, so a long answer arrives as a few short messages,
+// the way a person writes on WhatsApp. One line stays one bubble; empty parts drop.
+export function bubbles(text) {
+  const parts = String(text || '').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  return parts.length ? parts : [String(text || '')];
+}
+// TYPE_CPS — her writing speed; TYPE_GAP_MS — the pause before her next bubble; TYPE_MAX_MS — no bubble types longer.
+export const TYPE_CPS = 45, TYPE_GAP_MS = 650, TYPE_MAX_MS = 2600;
+const typeMs = (s) => Math.min(TYPE_MAX_MS, Math.round((String(s).length / TYPE_CPS) * 1000));
+// typed — what shows `ms` after a new answer arrived: the parts already written, the part being written (cut at a
+// whole word, never inside one), and whether she is still "between" bubbles (the dots show). done = all written.
+export function typed(parts, ms) {
+  let t = Math.max(0, Number(ms) || 0); const out = [];
+  for (const [i, p] of parts.entries()) {
+    const need = typeMs(p);
+    if (t >= need) { out.push(p); t -= need; if (i < parts.length - 1) { if (t < TYPE_GAP_MS) return { shown: out, dots: true, done: false }; t -= TYPE_GAP_MS; } continue; }
+    const cut = Math.floor((t / need) * p.length); const sp = p.lastIndexOf(' ', cut);
+    out.push(p.slice(0, sp > 0 ? sp : cut)); return { shown: out, dots: false, done: false };
+  }
+  return { shown: out, dots: false, done: true };
+}
