@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, boxRec, waveNext, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { nextStep, nbStep, backToWriting, FIND_LINE, ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, boxRec, waveNext, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -94,7 +94,7 @@ $('stage').addEventListener('scroll', () => { pinned = atEnd($('stage')); }, { p
 if (window.ResizeObserver) { const ro = new ResizeObserver(keepEnd); ro.observe($('stage')); ro.observe($('chat')); }
 window.visualViewport?.addEventListener('resize', keepEnd);
 $('q').addEventListener('focus', () => setTimeout(keepEnd, 350)); // the keyboard slides up after the focus
-const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); toEnd(); } };
+const writing = (on) => { $('app').classList.toggle('writing', on); $('chat').hidden = $('ask').hidden = !on; if (on) { $('q').focus(); toEnd(); } drawStep(); };
 // Text first (Eran's list; Oren's card, 15 Dec 2026): the written talk is home. A person who picks voice keeps it on this phone.
 const MODE_KEY = 'yenta-mode';
 const modeSet = (m) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } };
@@ -125,13 +125,13 @@ $('google').onclick = () => {
   });
 };
 $('pwgo').onclick = () => { say(''); signInWithEmailAndPassword(auth, $('em').value.trim(), $('pw').value).catch(() => say('אימייל או סיסמה לא נכונים. Wrong email or password.')); };
-$('out').onclick = () => signOut(auth);
+$('out').onclick = $('other').onclick = () => signOut(auth); // 'other': the visible way out of a not-invited account (the menu's sign-out was the only one)
 
 onAuthStateChanged(auth, async (user) => {
   hangUp(false); vnCancel();
   stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
   gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true; fmReset();
-  $('app').hidden = $('out').hidden = $('aboutbtn').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
+  $('app').hidden = $('out').hidden = $('aboutbtn').hidden = $('other').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
   if (!user) return;
   say(T.moment);
   let director = null;
@@ -143,7 +143,7 @@ onAuthStateChanged(auth, async (user) => {
   }
   const a = access({ director: !!director, guest, room });
   if (a === 'denied' && joinWanted(location.search)) return askToJoin(user);
-  if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = false; return; }
+  if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = $('other').hidden = false; return; }
   me = { user, name: director || guest.name.trim(), guest: !director };
   $('gear').hidden = !(director || isFounder(user.email));
   say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = $('aboutbtn').hidden = false;
@@ -241,6 +241,7 @@ function draw() {
     if (!waiting && line) drawSay(vn.stage, lastY);
   }
   drawVn(waiting);
+  drawStep({ items, reacted, waiting });
   showFace();
   if ($('app').classList.contains('writing')) toEnd(); else $('stage').scrollTop = 0;
   keepQ();
@@ -248,6 +249,18 @@ function draw() {
   for (const x of unheard(items, known)) { known.add(x.id); if (x.key) call(x.key); else if (x.ph) phCall(x.ph); else if (x.el) elCall(x.el); else if (x.vo && !pc) playOnce(x.id, x.vo); }
 }
 
+// drawStep — the one next step (logic.mjs nextStep): a quiet line above the box, at most one action under it
+// (redrawn with the talk, and when the mode, a recording, a call or the network changes)
+function drawStep(a) {
+  if (a) drawStep.last = a;
+  const busy = !!pc || vn.state !== 'idle' || live.consent || !$('nom').hidden || fm.open;
+  const st = me && drawStep.last ? nextStep({ ...drawStep.last, busy, mode: $('app').classList.contains('writing') ? 'text' : 'voice', online: navigator.onLine !== false, stage: vn.stage, nbReady: !!nb.cur?.ready }) : null;
+  drawStep.now = st; $('step').hidden = !st; if (!st) return;
+  $('stepsay').textContent = T[st.say]; $('stepgo').hidden = !st.go; $('stepgo').textContent = st.go ? T[st.go] : ''; $('stepgo').dataset.t = `step-${st.id}`;
+}
+const findGo = () => { if (!voiceChosen()) writing(true); return send(FIND_LINE[LANG]); };
+$('stepgo').onclick = () => { const act = drawStep.now?.act; if (act === 'call') liveCall(SHORT_START); else if (act === 'find') findGo(); };
+for (const ev of ['online', 'offline']) addEventListener(ev, () => { if (me) drawStep(); });
 const post = (text) => addDoc(collection(db, 'elad-oren-rooms', ROOM, 'messages'), { ...message({ name: me.name, uid: me.user.uid, email: me.user.email, text, guest: me.guest }), createdAt: serverTimestamp() });
 async function send(text) {
   text = String(text || '').trim();
@@ -528,7 +541,7 @@ function vnTickClock() { $('vnclock').textContent = $('recclock').textContent = 
 // the box's recording bar (logic.mjs boxRec): shown while a note is on its way, with its clock and a wave of his voice
 let wave = []; let waveM = null; let waveT = null;
 function drawBox() {
-  const b = boxRec(vn.state);
+  const b = boxRec(vn.state); drawStep();
   $('ask').classList.toggle('rec', b.on); $('recbox').hidden = !b.on; $('recbox').classList.toggle('sending', b.sending);
   $('recsend').disabled = !b.rec;
   $('reccap').textContent = b.sending ? T.recSending : T.recHint;
@@ -694,6 +707,7 @@ function hangUp(tell) {
   try { p.close(); } catch { /* closed */ }
   mic?.getTracks().forEach((t) => t.stop()); mic = null; audio.srcObject = null; stopMeter();
   live.speaking = false; live.ended = tell; showCall(false);
+  if (me && backToWriting({ voice: voiceChosen() })) writing(true); // a writer lands back at the box after a call
   if (tell) { say(''); send('rt-end'); }
   if (me) draw();
 }
@@ -941,7 +955,7 @@ function drawMatches() {
   const body = $('matchbody'); const k = mt.list.map(cardKey).join('/');
   if (body.dataset.k === k) return;
   body.dataset.k = k; body.textContent = '';
-  if (!mt.list.length) { body.appendChild(el('p', 'note', T.noMatches)); return; }
+  if (!mt.list.length) { body.appendChild(el('p', 'note', T.noMatches)); const b = el('button', 'vnlater', T.toTalk); b.type = 'button'; b.dataset.t = 'to-talk'; b.onclick = () => $('matchback').onclick(); body.appendChild(b); return; }
   for (const m of mt.list) body.appendChild(matchCard(m));
 }
 function openMatches(on) {
@@ -1049,7 +1063,7 @@ function drawNbScreen() {
   const ul = $('nblist'); ul.textContent = '';
   for (const m of c.missing) { const li = document.createElement('li'); li.dir = 'auto'; li.textContent = m; ul.appendChild(li); }
   ul.hidden = !c.missing.length;
-  $('nbtalk').hidden = !!pc;
+  $('nbtalk').hidden = !!pc; $('nbtalk').textContent = c.ready ? T.nbFindGo : `🎙️ ${T.nbTalk}`; $('nbgpt').hidden = c.ready; // full: one step, ask her to search
 }
 function openNb(on) {
   if (on && !nb.open) tel('screen', 'notebook');
@@ -1063,7 +1077,7 @@ $('nbbtn').onclick = () => { if (pc || nb.open || !$('perm').hidden) return; ope
 $('nbback').onclick = () => { if (history.state?.yentaNb) history.back(); else openNb(false); };
 // edit the form: it opens on its first screen with the saved answers; a save replaces the facts on the Mac
 $('nbedit').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); fm.dismissed = false; fm.touched = false; fm.saveId = ''; const st = formStart({ saved: fm.got?.saved }); fm.a = st.a; fm.guessed = []; openForm(); };
-$('nbtalk').onclick = () => { if (history.state?.yentaNb) history.back(); openNb(false); $('mic').onclick(); };
+$('nbtalk').onclick = () => { const act = nbStep(nb.cur).act; if (history.state?.yentaNb) history.back(); openNb(false); if (act === 'find') findGo(); else $('mic').onclick(); };
 addEventListener('popstate', () => { if (nb.open) openNb(false); });
 
 // ---- "Ask your own ChatGPT about me" (Oren, #mait, 7 Dec 2026; logic.mjs gptPrompt, the Mac's gpt-logic.mjs). No login:

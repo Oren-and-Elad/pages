@@ -112,3 +112,18 @@ through the form. The answers go once, at the end, as `form:{json}`; the Mac val
 (`~/god-work/mait/proto/form-logic.mjs formOf`) and keeps `data/<uid>/form.json`, answering `📝 ✓` or `📝 ✗`. Photos
 never leave the phone (no storage service yet). Nothing reads the form yet: matching, the judge and the prompts are
 unchanged. `formWanted`, `formShow`, `formAnswerOf`, `formSaved`, `formStart`, `formOk`, `formLine`, `gf` in logic.mjs.
+
+**One next step on every screen** (Eran, 16 Dec 2026: "messy, I get stuck, I don't know what to do next"). Above the
+written talk's box sits ONE quiet line and at most one button under it (`#step`; `nextStep` in logic.mjs picks it, the
+first that holds wins): no network → "Yenta will answer when you are back online" (the only one also shown on the voice
+stage); an unanswered proposal → "the proposal above is waiting for your answer"; the person just asked her to search
+(`FIND_ASK`, ten minutes) → "it can take a few minutes, she will write here when she has someone"; a full notebook →
+[Find me someone] (sends `FIND_LINE`, the words a person may type; the Mac's `wantsMatch` reads them); today's three
+questions done → "come back tomorrow, or have a short call now" with [📞 Short call, 2 minutes] (the short-call card
+lives on the voice stage, which a writer never saw); a proposal just answered → keep talking, or [Search again]; the
+first three lines of a new talk → "write, or tap the mic and say it". Nothing shows during a call, a recording, her
+consent buttons, a nominee's choices, the form, or while she is answering: those screens carry their own step. Also:
+after a call ends or fails a writer lands back in the written talk (`backToWriting`), so "write to me here" is true; a
+full notebook's screen has one button, [Ask Yenta to search] (`nbStep`; the ChatGPT button rests); a not-invited
+account gets a visible [Use another account] under the sign-in button; the empty matches screen has [Back to the
+talk]. The page cannot know she is really in the hall (no mark says so): it reads the person's own ask.

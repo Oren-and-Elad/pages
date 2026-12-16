@@ -787,6 +787,46 @@ export function boxRec(state) {
   if (s === 'idle') return { on: false, rec: false, sending: false };
   return { on: true, rec: s === 'rec', sending: s === 'stop' };
 }
+// ---- one next step on every screen (Eran, 16 Dec 2026: "messy, I get stuck, I don't know what to do next") ----
+// nextStep — the ONE quiet line above the written talk's box, and at most one action under it. Never two at once: the
+// first that holds wins, in the order below. null where the screen already carries its one step (a call, a recording,
+// her consent buttons, a nominee's three choices, the form, the voice stage) or while she is answering.
+//   offline  no network: nothing to tap, she answers when it is back (shown in both modes)
+//   match    an unanswered proposal sits above: answer it
+//   hall     the person just asked her to search (FIND_ASK, the Mac's wantsMatch) and no proposal came yet, for HALL_WAIT_MS
+//   find     the notebook is full: one tap sends FIND_LINE (the same words a person may type)
+//   done     today's three questions are done: come back tomorrow, or the two-minute call
+//   again    the newest proposal was just answered: keep talking, or one tap for another search
+//   first    the first few lines of a new talk: answer her here, by writing or with the mic
+export const FIND_LINE = { he: 'תמצאי לי מישהו', en: 'Find me someone' };
+export const FIND_ASK = /תמצא|תמצי|תחפש|חפשי|לאולם|find me|match me/i; // a subset of the Mac's wantsMatch, so every line it matches really searches
+export const HALL_WAIT_MS = 10 * 60e3;
+export const FIRST_LINES = 3;
+export const STEP_TEXT = {
+  he: { stepOffline: 'אין אינטרנט כרגע. ינטה תענה כשהחיבור יחזור.', stepMatch: 'ינטה מצאה לך מישהו. ההצעה מחכה לתשובה שלך למעלה.', stepHall: 'ביקשת מינטה לחפש. זה יכול לקחת כמה דקות, והיא תכתוב כאן כשיהיה לה מישהו. אפשר להמשיך לדבר בינתיים.', stepFind: 'המחברת מלאה. ינטה יכולה לצאת לחפש לך.', stepFindGo: 'תמצאי לי מישהו', stepDone: 'סיימנו להיום. נתראה מחר, או שיחה קצרה עכשיו.', stepDoneGo: '📞 שיחה קצרה, 2 דקות', stepAgain: 'ינטה רשמה את התשובה שלך. אפשר להמשיך לדבר, או לבקש חיפוש נוסף.', stepAgainGo: 'לחפש שוב', stepFirst: 'ענו לינטה כאן: כתבו, או הקישו על המיקרופון ודברו.', otherAcct: 'להיכנס עם חשבון אחר', toTalk: 'חזרה לשיחה', nbFindGo: 'לבקש מינטה לחפש' },
+  en: { stepOffline: 'No internet right now. Yenta will answer when you are back online.', stepMatch: 'Yenta found you someone. The proposal above is waiting for your answer.', stepHall: 'You asked Yenta to search. It can take a few minutes, and she will write here when she has someone. You can keep talking meanwhile.', stepFind: 'The notebook is full. Yenta can go looking for you.', stepFindGo: 'Find me someone', stepDone: "That's it for today. Come back tomorrow, or have a short call now.", stepDoneGo: '📞 Short call, 2 minutes', stepAgain: 'Yenta noted your answer. Keep talking, or ask for another search.', stepAgainGo: 'Search again', stepFirst: 'Answer Yenta here: write, or tap the mic and say it.', otherAcct: 'Use another account', toTalk: 'Back to the talk', nbFindGo: 'Ask Yenta to search' },
+};
+Object.assign(TEXT.he, STEP_TEXT.he); Object.assign(TEXT.en, STEP_TEXT.en);
+const step = (id, act = '') => { const k = `step${id[0].toUpperCase()}${id.slice(1)}`; return { id, say: k, go: act ? `${k}Go` : '', act }; };
+export function nextStep({ mode = 'text', online = true, busy = false, waiting = false, items = [], reacted = {}, stage = null, nbReady = false, now = Date.now() } = {}) {
+  if (!online) return step('offline');
+  if (busy || waiting || mode !== 'text') return null;
+  const all = matchesOf(items, reacted); const lastM = all[all.length - 1] || null;
+  if (all.some((m) => !m.r)) return step('match');
+  const mine = items.filter((x) => x.me && x.text !== INTERVIEW_START && x.text !== SHORT_START);
+  const ask = [...mine].reverse().find((x) => FIND_ASK.test(x.text));
+  if (ask && now - ask.at < HALL_WAIT_MS && !(lastM && lastM.at > ask.at)) return step('hall');
+  if (nbReady) return step('find', 'find');
+  if (stage?.done) return step('done', 'call');
+  if (lastM && items.filter((x) => x.at > lastM.at).length <= 3) return step('again', 'find');
+  if (mine.length < FIRST_LINES && items.some((x) => !x.me)) return step('first');
+  return null;
+}
+// backToWriting — after a call ends or fails, a person whose way is writing lands back in the written talk, so "write to
+// me here" (CALL_CLOSED) is true and the box is there (they used to stay on the voice stage with no box)
+export const backToWriting = ({ voice = false, call = false } = {}) => !voice && !call;
+// nbStep — the notebook screen's main button: full → ask her to search (the ChatGPT button rests); else → talk about what is missing
+export const nbStep = (cur) => (cur?.ready ? { say: 'nbFindGo', act: 'find' } : { say: 'nbTalk', act: 'talk' });
 // waveNext — the bar's wave: the newest level (0..1, micLevel) joins on the right, the oldest falls off, `n` bars at most
 export const WAVE_BARS = 24;
 export const waveNext = (bars, level, n = WAVE_BARS) => [...(bars || []), Math.max(0, Math.min(1, Number(level) || 0))].slice(-n);
