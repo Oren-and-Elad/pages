@@ -127,3 +127,8 @@ after a call ends or fails a writer lands back in the written talk (`backToWriti
 full notebook's screen has one button, [Ask Yenta to search] (`nbStep`; the ChatGPT button rests); a not-invited
 account gets a visible [Use another account] under the sign-in button; the empty matches screen has [Back to the
 talk]. The page cannot know she is really in the hall (no mark says so): it reads the person's own ask.
+
+**How many could fit you now** (Oren's card, 17 Dec 2026). The notebook line may carry ` · fit <n>/<hall>`: how many in
+the hall could still fit the person by what Yenta knows (the Mac's `coverage-logic.mjs fitOf`; a tester's hall is the
+invented people, and Yenta's chat says so). The notebook screen shows it under the score: 🔒 while more than 3, 🔓 at 3 or
+fewer, when the Mac opens proposals (`fitOpen`, with a score of 50 or more). An older Mac sends no `fit`, and nothing shows.
