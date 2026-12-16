@@ -1073,6 +1073,7 @@ function drawNbScreen() {
   const pages = $('nbpages'); pages.textContent = '';
   for (let i = 0; i < c.of; i++) { const d = document.createElement('i'); if (i < c.pages) d.className = 'on'; pages.appendChild(d); }
   $('nbcount').textContent = c.ready ? T.nbFull : `${Number.isFinite(c.score) ? `${c.score}/100 · ` : ''}${T.nbOf(c.pages, c.of)}`;
+  $('nbfit').textContent = !c.ready && Number.isFinite(c.fit) && c.poolN > 0 ? T.nbFit(c.fit, c.poolN) : ''; $('nbfit').hidden = !$('nbfit').textContent; // the counter (Oren's card, 17 Dec 2026)
   $('nbmeans').textContent = T.nbMeans;
   const saved = fm.got?.saved || null; // the short form's facts (the Mac keeps them on pages 1-4; they never count as full pages)
   $('nbwhy').textContent = c.ready ? '' : (c.missing.length ? (saved ? T.nbWhyForm : T.nbWhy) : T.nbEmpty); $('nbwhy').hidden = c.ready;

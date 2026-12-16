@@ -1141,3 +1141,14 @@ test('typed: words appear over time, never cut mid-word; dots between bubbles; d
   assert.deepEqual(Y.typed(p, 60000).shown, p);
   assert.ok(Y.typed(['x'.repeat(5000)], Y.TYPE_MAX_MS).done, 'a long bubble never types longer than the cap');
 });
+
+// Oren's card, 17 Dec 2026: the notebook screen shows "how many could fit you now", locked until 3
+test('yenta: the notebook reads the fit counter, and an older line has none', async () => {
+  const { notebookOf, TEXT } = await import('../yenta/logic.mjs');
+  const row = (text, t) => ({ askerUid: 'u', text, createdAt: t });
+  const nb = notebookOf([row('📓 3/6 · not-ready · score 76 · fit 4/12\n• habits', '2026-12-17T00:00:00Z')], 'u');
+  assert.equal(nb.fit, 4); assert.equal(nb.poolN, 12); assert.equal(nb.score, 76);
+  assert.equal('fit' in notebookOf([row('📓 3/6 · not-ready · score 76', '2026-12-17T00:00:00Z')], 'u'), false);
+  assert.match(TEXT.he.nbFit(4, 12), /🔒 4 מתוך 12/);
+  assert.match(TEXT.en.nbFit(2, 12), /🔓 2 could fit/);
+});

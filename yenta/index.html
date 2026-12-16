@@ -171,6 +171,7 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   #nbpages i { width: 30px; height: 38px; border: 2px solid var(--ink); border-radius: 4px 8px 8px 4px; background: #fff; }
   #nbpages i.on { background: var(--mus); }
   #nbcount { text-align: center; font-weight: 800; margin: 4px 0 10px; }
+  #nbfit { text-align: center; font-weight: 700; margin: 0 0 10px; }
   #nbwhy { color: var(--lab); font-size: 15px; margin: 6px 0; }
   #nblist { background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 14px 10px 14px; padding-inline-start: 32px; margin: 8px 0 16px; }
   #nblist li { margin: 6px 0; }
@@ -462,7 +463,7 @@ w.onclick=function(e){var t=e.target.dataset&&e.target.dataset.th;if(!C[t])retur
 </section>
 <section id="nb" hidden aria-labelledby="nbh">
   <div class="top"><div class="face" id="nbface"></div><h2 id="nbh" data-t="nbTitle"></h2><button id="nbback" type="button"></button></div>
-  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbmeans"></p><p id="nbwhy"></p><ul id="nblist"></ul><p id="nbformh" hidden><b data-t="nbForm"></b></p><ul id="nbfacts" hidden></ul><button id="nbedit" type="button" hidden data-t="nbEdit"></button><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
+  <div id="nbbody" dir="auto" aria-live="polite"><div id="nbpages" aria-hidden="true"></div><p id="nbcount"></p><p id="nbfit" hidden></p><p id="nbmeans"></p><p id="nbwhy"></p><ul id="nblist"></ul><p id="nbformh" hidden><b data-t="nbForm"></b></p><ul id="nbfacts" hidden></ul><button id="nbedit" type="button" hidden data-t="nbEdit"></button><div class="go"><button id="nbtalk" type="button">🎙️</button><br><button id="nbgpt" type="button">🤖 <span data-t="gpt"></span></button></div></div>
 </section>
 <section id="gpt" hidden aria-labelledby="gpth">
   <div class="top"><div class="face" id="gface"></div><h2 id="gpth" data-t="gptTitle"></h2><button id="gptback" type="button"></button></div>
