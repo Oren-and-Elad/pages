@@ -365,6 +365,13 @@ document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme
   .who { align-self: flex-start; display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font: 800 12.5px Heebo, sans-serif; color: var(--lab); }
   .who:before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--mus); border: 1.5px solid var(--ink); }
   .ub + .ub, .yb + .yb { margin-top: -2px; }
+  /* her answer types itself (Oren, 16 Dec 2026): the box is invisible to the layout; the dots bounce like a messaging app */
+  .tybox { display: contents; }
+  .tydots { display: inline-flex; gap: 5px; align-items: center; padding: 14px 16px; }
+  .tydots i { width: 7px; height: 7px; border-radius: 50%; background: var(--lab); animation: tyb 1.2s infinite ease-in-out; }
+  .tydots i:nth-child(2) { animation-delay: .15s; } .tydots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes tyb { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-5px); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .tydots i { animation: none; opacity: .7; } }
   .yb + .ub, .ub + .who, .lab + .ub { margin-top: 10px; }
   form#ask { border-top: 1.5px solid var(--soft); background: var(--cream); }
   form#ask textarea { border-width: 1.5px; }

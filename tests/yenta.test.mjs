@@ -1123,3 +1123,21 @@ test('the page draws the one step: a line and one button above the box, a visibl
   assert.match(app, /if \(me && backToWriting\(\{ voice: voiceChosen\(\) \}\)\) writing\(true\);/);
   assert.match(app, /addEventListener\(ev, \(\) => \{ if \(me\) drawStep\(\); \}\)/);
 });
+
+// ---- a chat that feels human (Oren, #mait, 16 Dec 2026)
+test('bubbles: a blank line splits her answer into short messages; one line stays one', () => {
+  assert.deepEqual(Y.bubbles('היי!\n\nמה שלומך?\nספר לי'), ['היי!', 'מה שלומך?\nספר לי']);
+  assert.deepEqual(Y.bubbles('one line'), ['one line']);
+  assert.deepEqual(Y.bubbles('a\n\n\n  \n\nb'), ['a', 'b']);
+});
+test('typed: words appear over time, never cut mid-word; dots between bubbles; done at the end', () => {
+  const p = ['hello there friend', 'second'];
+  assert.deepEqual(Y.typed(p, 0).shown, ['']);
+  const mid = Y.typed(p, 200).shown[0];
+  assert.ok(p[0].startsWith(mid) && (mid === '' || p[0][mid.length] === ' '), mid);
+  const one = Math.round(p[0].length / Y.TYPE_CPS * 1000);
+  assert.deepEqual(Y.typed(p, one + 10), { shown: [p[0]], dots: true, done: false });
+  assert.equal(Y.typed(p, 60000).done, true);
+  assert.deepEqual(Y.typed(p, 60000).shown, p);
+  assert.ok(Y.typed(['x'.repeat(5000)], Y.TYPE_MAX_MS).done, 'a long bubble never types longer than the cap');
+});

@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
 import { initializeFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection, query, where, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
-import { nextStep, nbStep, backToWriting, FIND_LINE, ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, boxRec, waveNext, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
+import { nextStep, nbStep, bubbles, typed, backToWriting, FIND_LINE, ROOM, access, message, talk, INTERVIEW_START, DATE_START, NOMINATE, nomLine, callIdOf, callErrCode, callFailDetail, callFailSay, CALL_FAILED, unheard, voClaim, VO_PLAYED_KEY, atEnd, opensInInterview, askingConsent, voiceLabel, mood, lastYenta, oneLang, pickLang, TEXT, device, nextPerm, permView, askTimed, gateNow, subLine, pushErrLine, TEL_CACHE, telKey, telLine, b64urlBytes, PERM, steps, VAPID_PUBLIC, isFounder, joinWanted, JOIN_WAIT_MS, latestSettings, inviteLine, latestInvite, isDirectorEmail, shareText, feedbackLine, telDoc, devOf, TEL_STORE, untilLine, ABOUT_ME, aboutAnswer, NOTEBOOK, notebookOf, WA_START, waUrl, mayWaInvite, inviteToken, joinDetail, notebookDue, nbPill, nbFill, reactLine, aboutBlocks, f32ToPcm16b64, pcm16b64ToF32, signinWay, googleAuthUrl, readReturn, signinFailDoc, SIGNIN_KEY, GUEST_TEL_STORE, cardHead, matchesOf, stageMatch, revealDue, REVEAL_KEY, gptLine, gptUrl, gptPrompt, gptOffer, GPT_KEY, GPT_REOPEN_MS, VN_KEY, vnAnswer, vnLine, clockOf, VN_MAX_SEC, VN_FIFO, VN_FIFO_SRC, boxRec, waveNext, vnSegs0, vnSegs, vnTranscript, vnStage, vnDots, vnBarLine, SHORT_START, SILENT, voSrc, vnConsent, vnmeText, redialOk, micLevel, DROP_GRACE_MS, FORM_TEXT, FORM_ASK, FORM_SCREENS, FORM_CHOICES, formWanted, formAnswerOf, formSaved, formShow, formStart, formRange, formOk, formLine, formOptLabel, gf, partnerOf, partnerGender, LANG_KEY, FORM_DRAFT_KEY, langSearch, FORM_SEEN_KEY, formNext, formFacts, genderOfName, guessSeeking, MIN_AGE } from './logic.mjs';
 import { yentaSvg, EYES, MOUTH, HAND } from './face.mjs';
 import { propSvg } from './props.mjs';
 
@@ -16,7 +16,9 @@ const say = (t) => { $('msg').textContent = oneLang(t, LANG); }; // a two-langua
 let me = null; let stops = [];
 const rows = { a: [], b: [] };
 const loaded = { a: false, b: false }; // both sides read once ⇒ what is on screen is history, never starts a call
-const known = new Set(); let primed = false; let opened = false; // opened: this sign-in already started the first interview
+const known = new Set(); let primed = false;
+// her newest answer types itself out, bubble by bubble (Oren, #mait, 16 Dec 2026): which one, since when, its ticker
+const ty = { id: '', t0: 0, box: null, parts: [], timer: 0 }; let opened = false; // opened: this sign-in already started the first interview
 
 // ---- language and Yenta's face (design v5, #mait 2 Dec 2026; Oren 3 Dec: "she needs a face", voice first, writing too)
 let LANG_SAVED = ''; try { LANG_SAVED = localStorage.getItem(LANG_KEY) || ''; } catch { /* private mode */ }
@@ -129,7 +131,7 @@ $('out').onclick = $('other').onclick = () => signOut(auth); // 'other': the vis
 
 onAuthStateChanged(auth, async (user) => {
   hangUp(false); vnCancel();
-  stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; opened = false;
+  stops.forEach((s) => s()); stops = []; me = null; rows.a = []; rows.b = []; loaded.a = loaded.b = false; known.clear(); primed = false; ty.id = ''; clearTimeout(ty.timer); opened = false;
   gate.passed = false; gate.then = null; gate.busy = false; $('perm').hidden = true; fmReset();
   $('app').hidden = $('out').hidden = $('aboutbtn').hidden = $('other').hidden = true; $('in').hidden = false; writing(false); openAbout(false);
   if (!user) return;
@@ -186,6 +188,18 @@ function waCard(x) {
   const hint = document.createElement('div'); hint.className = 'wahint'; hint.dir = 'auto'; hint.textContent = oneLang(x.text.split('\n\n').slice(1).join('\n\n'), LANG);
   box.append(msg, go, note, hint); return box;
 }
+// dotsBubble — her "writing…" bubble: three dots that bounce, in her own bubble, like a messaging app
+function dotsBubble() { const d = document.createElement('div'); d.className = 'yb tydots'; d.setAttribute('aria-label', T.typing); d.innerHTML = '<i></i><i></i><i></i>'; return d; }
+// tyTick — redraws only the typing answer (never the whole page) until it is all written, then forgets it
+function tyTick() {
+  clearTimeout(ty.timer); if (!ty.id || !ty.box?.isConnected) return;
+  const st = typed(ty.parts, Date.now() - ty.t0); ty.box.textContent = '';
+  for (const p of st.shown) { const b = document.createElement('div'); b.className = 'yb'; b.dir = 'auto'; b.textContent = p; ty.box.appendChild(b); }
+  if (st.dots) ty.box.appendChild(dotsBubble());
+  if ($('app').classList.contains('writing') && pinned) toEnd();
+  if (st.done) { (ty.done ||= new Set()).add(ty.id); ty.id = ''; return; }
+  ty.timer = setTimeout(tyTick, 50);
+}
 function draw() {
   const { items, waiting, reacted: r0 } = talk([...rows.a, ...rows.b], me.user.uid);
   const reacted = { ...tapped, ...r0 }; // a tap shows at once, before its line comes back
@@ -209,9 +223,14 @@ function draw() {
     if (!x.me && x.match) { c.appendChild(matchCard({ id: x.match, card: x.card, text: x.text, r: reacted[x.match] || '' })); continue; }
     if (!x.me && x.wa && x.id === lastWaId) { c.appendChild(waCard(x)); continue; } // only the newest message carries the button
     if (!x.me && x.wa) { const o = document.createElement('div'); o.className = 'yb'; o.dir = 'auto'; o.textContent = x.wa.replace(/\n?https:\/\/\S+$/, ''); c.appendChild(o); continue; }
-    const b = document.createElement('div'); b.className = x.me ? 'ub' : 'yb'; b.dir = 'auto'; b.textContent = x.me ? x.text : oneLang(x.text, LANG); c.appendChild(b);
+    if (x.me) { const b = document.createElement('div'); b.className = 'ub'; b.dir = 'auto'; b.textContent = x.text; c.appendChild(b); continue; }
+    // a new answer (arrived while the page was open) starts typing; an old one is drawn whole, split like a person writes
+    if (primed && !known.has(x.id) && !ty.done?.has(x.id) && ty.id !== x.id) { ty.id = x.id; ty.t0 = Date.now(); }
+    const parts = bubbles(oneLang(x.text, LANG));
+    if (x.id === ty.id) { const box = document.createElement('div'); box.className = 'tybox'; c.appendChild(box); ty.box = box; ty.parts = parts; tyTick(); continue; }
+    for (const p of parts) { const b = document.createElement('div'); b.className = 'yb'; b.dir = 'auto'; b.textContent = p; c.appendChild(b); }
   }
-  if (waiting) { const t = document.createElement('div'); t.className = 'lab'; t.textContent = T.typing; c.appendChild(t); }
+  if (waiting && !ty.id) { who(true); c.appendChild(dotsBubble()); }
   $('go').disabled = waiting;
   live.waiting = waiting; live.consent = !waiting && askingConsent(items);
   $('consent').hidden = !live.consent;
