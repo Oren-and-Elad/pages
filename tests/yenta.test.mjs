@@ -1068,3 +1068,58 @@ test('the start line the page sends by itself is never drawn as if the person ty
   const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(x\.me && \(x\.text === INTERVIEW_START \|\| x\.text === SHORT_START\)\) continue;/);
 });
+
+// ---- one next step on every screen (Eran, 16 Dec 2026: "messy, I get stuck, I don't know what to do next") ----
+test('nextStep: one line at most, the first that holds wins, and nothing where the screen has its own step', () => {
+  const now = Date.parse('2026-12-16T02:00:00Z'); const t = (min) => now - min * 60e3;
+  const y = (id, text, min, more = {}) => ({ id, me: false, text, at: t(min), ...more });
+  const m = (id, text, min) => ({ id, me: true, text, at: t(min) });
+  const long = [m('m1', 'a', 60), y('y1', 'q', 59), m('m2', 'b', 58), y('y2', 'q', 57), m('m3', 'c', 56), y('y3', 'q', 55)];
+  const ids = (a) => Y.nextStep({ now, ...a })?.id ?? null;
+  // a new talk: answer her here; after a few lines of their own the line rests
+  assert.equal(ids({ items: [m('s', Y.INTERVIEW_START, 3), y('y', 'Hi, what is your name?', 2)] }), 'first');
+  assert.equal(ids({ items: long }), null);
+  assert.equal(ids({ items: [] }), null);
+  // offline beats everything and shows in both modes; the rest belongs to the written talk only
+  assert.equal(ids({ items: long, online: false, busy: true, mode: 'voice' }), 'offline');
+  for (const quiet of [{ busy: true }, { waiting: true }, { mode: 'voice' }]) assert.equal(ids({ items: long, nbReady: true, stage: { done: true }, ...quiet }), null, JSON.stringify(quiet));
+  // today's three done: tomorrow, or the short call (one action)
+  assert.deepEqual(Y.nextStep({ now, items: long, stage: { done: true } }), { id: 'done', say: 'stepDone', go: 'stepDoneGo', act: 'call' });
+  assert.equal(ids({ items: long, stage: { done: false } }), null);
+  // a full notebook: one tap asks her to search, and it comes before "done for today"
+  assert.deepEqual(Y.nextStep({ now, items: long, nbReady: true, stage: { done: true } }), { id: 'find', say: 'stepFind', go: 'stepFindGo', act: 'find' });
+  // the person asked her to search: what happens now, no second button; ten minutes later the ask is offered again
+  for (const l of ['he', 'en']) assert.equal(ids({ items: [...long, m('f', Y.FIND_LINE[l], 2), y('y4', 'יוצאת לאולם', 1)], nbReady: true }), 'hall', l);
+  assert.equal(Y.nextStep({ now, items: [...long, m('f', 'תמצאי לי', 2)] }).go, '');
+  assert.equal(ids({ items: [...long, m('f', 'find me someone', 11)], nbReady: true }), 'find');
+  // an open proposal: answer it (before anything else in the talk); answered: keep talking or search again
+  const card = y('y5', 'found', 1, { match: 'dana1', card: { name: 'Dana' } });
+  assert.equal(ids({ items: [...long, m('f', 'find me', 2), card], nbReady: true, stage: { done: true } }), 'match');
+  assert.deepEqual(Y.nextStep({ now, items: [...long, m('f', 'find me', 2), card], reacted: { dana1: 'yes' } }), { id: 'again', say: 'stepAgain', go: 'stepAgainGo', act: 'find' });
+  const later = [1, 2, 3, 4].map((i) => y(`z${i}`, 'q', 0.9 - i / 10));
+  assert.equal(ids({ items: [...long, card, ...later], reacted: { dana1: 'no' } }), null); // the talk moved on
+});
+test('nextStep: every line and button has its words in both languages, and the search words really search on the Mac', () => {
+  for (const l of ['he', 'en']) {
+    for (const k of ['stepOffline', 'stepMatch', 'stepHall', 'stepFind', 'stepFindGo', 'stepDone', 'stepDoneGo', 'stepAgain', 'stepAgainGo', 'stepFirst', 'otherAcct', 'toTalk', 'nbFindGo']) assert.ok(Y.TEXT[l][k], `${l}.${k}`);
+    assert.match(Y.FIND_LINE[l], Y.FIND_ASK);
+    assert.match(Y.FIND_LINE[l], /תמצא|תמצי|תחפש|לאולם|חפשי|מצאת|מחכה|find me|match me|search|found/i); // proto/logic.mjs wantsMatch, 16 Dec 2026
+  }
+  assert.match(Y.TEXT.en.stepDone, /tomorrow/); assert.match(Y.TEXT.en.stepHall, /she will write here/);
+  assert.doesNotMatch(Y.TEXT.he.stepFirst, /[A-Za-z]/); assert.doesNotMatch(Y.TEXT.en.stepFirst, /[֐-׿]/);
+});
+test('after a call a writer is back at the box, and a full notebook has one button', () => {
+  assert.equal(Y.backToWriting({ voice: false }), true); assert.equal(Y.backToWriting({ voice: true }), false); assert.equal(Y.backToWriting({ voice: false, call: true }), false);
+  assert.deepEqual(Y.nbStep({ ready: true }), { say: 'nbFindGo', act: 'find' });
+  assert.deepEqual(Y.nbStep({ ready: false }), { say: 'nbTalk', act: 'talk' }); assert.equal(Y.nbStep(null).act, 'talk');
+});
+test('the page draws the one step: a line and one button above the box, a visible way out of a not-invited account', () => {
+  const html = fs.readFileSync(new URL('../yenta/index.html', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.match(html, /<div id="step" hidden><div class="lab" id="stepsay"[^>]*><\/div><button class="vnlater" id="stepgo"[^>]*hidden><\/button><\/div>\s*<form id="ask"/);
+  assert.match(html, /<section id="in">[\s\S]*<button id="other"[^>]*data-t="otherAcct" hidden>[\s\S]*?<\/section>/);
+  assert.match(app, /not invited yet\.`\); \$\('out'\)\.hidden = \$\('other'\)\.hidden = false;/);
+  assert.match(app, /drawStep\(\{ items, reacted, waiting \}\);/);
+  assert.match(app, /if \(me && backToWriting\(\{ voice: voiceChosen\(\) \}\)\) writing\(true\);/);
+  assert.match(app, /addEventListener\(ev, \(\) => \{ if \(me\) drawStep\(\); \}\)/);
+});
