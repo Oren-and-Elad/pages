@@ -1,5 +1,6 @@
-/* Yael's assistant: an inline chat section, written answers only (no AI, nothing stored or sent).
-   Answers live in T.kb below: [keywords..., answer]. Edit freely. */
+/* Yael's assistant: an inline chat section, written answers only (no AI). The only analytics event records
+   whether a question matched an FAQ entry (matched: yes/no) — the question TEXT is never collected or sent (P-09:
+   a therapy site must not send visitors' free-text to analytics). Answers live in T.kb below. Edit freely. */
 (function(){
 var he=document.documentElement.lang==='he';
 var WA='https://wa.me/972525424127';
@@ -97,9 +98,8 @@ function waLink(txt,L){L=L||T;return function(){var a=document.createElement('a'
 function norm(s){return ' '+s.toLowerCase().replace(/[?!.,״"׳']/g,' ')+' '}
 var HAND=['היפנוזה','hypno','nlp','דיקור','acupunct','נטורופת','naturopath','מדיטציה','meditat','רייקי','reiki','תרופות','medication','פסיכיאטר','psychiatr','אבחון','diagnos'];
 function answer(s,L){var n=norm(s),best=null,score=0;if(HAND.some(function(w){return n.indexOf(w)>-1}))return null;L.kb.forEach(function(e){var k=e[0],sc=0;k.forEach(function(w){if(n.indexOf(w.toLowerCase())>-1)sc+=w.length});if(sc>score){score=sc;best=e[1]}});return best}
-function clean(t){return t.replace(/\S+@\S+/g,'[email]').replace(/\+?\d[\d\s-]{6,}\d/g,'[phone]').slice(0,100)}
 var asked=0;
-function ask(s){s=s.trim();if(!s)return;bub(s,1);asked++;var L=/[\u0590-\u05FF]/.test(s)?HE:/[a-z]/i.test(s)?EN:T;var a=answer(s,L);ev('assistant_question',{matched:a?'yes':'no',question:clean(s)});
+function ask(s){s=s.trim();if(!s)return;bub(s,1);asked++;var L=/[\u0590-\u05FF]/.test(s)?HE:/[a-z]/i.test(s)?EN:T;var a=answer(s,L);ev('assistant_question',{matched:a?'yes':'no'});
  if(a==='__thanks'){bot(L.thanks,waLink('',L));return}
  if(!a){bot(L.miss[0]);bot(L.miss[1],waLink(s,L));return}
  bot(a);if(asked%2===0)bot(L.more,waLink('',L));else bot(L.more)}

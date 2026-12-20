@@ -127,3 +127,11 @@ test("Yael's approach quote is in My approach, verbatim, in both languages", () 
   assert.match(sec(HE), /<blockquote>״אני עוד מעדיפה לחשוב שהבן אדם מטפל בעצמו, ואני רק נמצאת שם כעדות\.״<\/blockquote>/);
   assert.match(sec(EN), /<blockquote>“I still prefer to think that the person heals themselves, and I am only there as a witness\.”<\/blockquote>/);
 });
+
+test('P-09: the assistant never sends the visitor\'s question text to analytics', () => {
+  const call = SRC.match(/ev\('assistant_question',\{[^}]*\}\)/);
+  assert.ok(call, 'the assistant_question event is still sent');
+  assert.doesNotMatch(call[0], /question\s*:/, 'no question field in the analytics payload');
+  assert.doesNotMatch(SRC, /question\s*:\s*clean\(/, 'the clean()-of-question send is gone');
+  assert.doesNotMatch(SRC, /function\s+clean\s*\(/, 'the dead clean() helper is removed');
+});
