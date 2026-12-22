@@ -218,22 +218,22 @@ test('askTimed: a prompt that never answers ends as default; one that answers at
 
 import { inviteLine, latestInvite, isDirectorEmail, shareText, APP_URL } from '../yenta/logic.mjs';
 test('invite: only a good address makes the plumbing line; the answer is read back; neither shows in the talk', () => {
-  assert.equal(inviteLine(' Moran.Shultz@Gmail.com ', 'Moran'), 'invite:moran.shultz@gmail.com Moran');
-  assert.equal(inviteLine('moran.shultz@gmail.com'), 'invite:moran.shultz@gmail.com');
+  assert.equal(inviteLine(' Dana@Example.com ', 'Dana'), 'invite:dana@example.com Dana');
+  assert.equal(inviteLine('dana@example.com'), 'invite:dana@example.com');
   assert.equal(inviteLine('not an address'), null);
   assert.equal(inviteLine('a@b.co', '<x>'), null);
-  assert.ok(isDirectorEmail('Elad.Shultz@gmail.com') && isDirectorEmail('oren001@gmail.com') && !isDirectorEmail('eranhor@gmail.com'), 'a founder tester is not a director');
-  assert.ok(plumbing({ me: true, text: 'invite:moran.shultz@gmail.com' }));
+  assert.ok(isDirectorEmail('Elad.Shultz@gmail.com') && isDirectorEmail('oren001@gmail.com') && !isDirectorEmail('someone@example.com'), 'another address is not a director');
+  assert.ok(plumbing({ me: true, text: 'invite:dana@example.com' }));
   assert.ok(plumbing({ me: false, text: '✉️ ✓ [invite:{"ok":true}]' }));
   const rows = [
     { askerUid: 'u', createdAt: 1, text: '✉️ ✓ [invite:{"ok":false,"email":"x@y.z","why":"no"}]' },
-    { askerUid: 'u', createdAt: 2, text: '✉️ ✓ [invite:{"ok":true,"email":"moran.shultz@gmail.com","name":"Moran","until":"2026-12-17T07:00:00.000Z"}]' },
+    { askerUid: 'u', createdAt: 2, text: '✉️ ✓ [invite:{"ok":true,"email":"dana@example.com","name":"Dana","until":"2026-12-17T07:00:00.000Z"}]' },
     { askerUid: 'other', createdAt: 3, text: '✉️ ✓ [invite:{"ok":true,"email":"z@z.z"}]' },
   ];
   const inv = latestInvite(rows, 'u');
-  assert.equal(inv.email, 'moran.shultz@gmail.com');
+  assert.equal(inv.email, 'dana@example.com');
   const line = shareText(inv);
-  assert.ok(line.includes(APP_URL) && line.includes('moran.shultz@gmail.com') && line.includes('Moran'));
+  assert.ok(line.includes(APP_URL) && line.includes('dana@example.com') && line.includes('Dana'));
 });
 
 import { feedbackLine, plumbing as isPlumbing } from '../yenta/logic.mjs';
@@ -342,7 +342,7 @@ test('sign-in in the installed app: Google redirect back to this page, state + n
   const f = Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: new Date(), session: '0123456789abcdef', way: 'redirect', dev: 'android-app', code: 'auth/network-request-failed <x@y.z>' });
   assert.deepEqual(Object.keys(f).sort(), ['at', 'detail', 'email', 'event', 'id', 'link', 'session']);
   assert.equal(f.email, null); assert.equal(f.link, 'yenta'); assert.equal(f.event, 'signin-fail');
-  assert.equal(f.detail, 'redirect android-app other');
+  assert.equal(f.detail, 'redirect android-app auth/other');
   assert.equal(Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: 1, session: '0123456789abcdef', way: 'popup', dev: 'iphone-app', code: 'auth/network-request-failed' }).detail, 'popup iphone-app auth/network-request-failed');
   assert.equal(Y.signinFailDoc({ id: 'bad', session: '0123456789abcdef' }), null);
 });
@@ -1151,4 +1151,28 @@ test('yenta: the notebook reads the fit counter, and an older line has none', as
   assert.equal('fit' in notebookOf([row('📓 3/6 · not-ready · score 76', '2026-12-17T00:00:00Z')], 'u'), false);
   assert.match(TEXT.he.nbFit(4, 12), /🔒 4 מתוך 12/);
   assert.match(TEXT.en.nbFit(2, 12), /🔓 2 could fit/);
+});
+
+// ---- what a failed sign-in may record, and who sees the settings (22 Dec 2026) ----
+test('signin-fail records only codes from the fixed list: no wording from an address or an error reaches the store', () => {
+  const { signinCode, SIGNIN_CODES } = Y;
+  for (const c of ['auth/popup-blocked', 'google/access_denied', 'yenta/state-mismatch', 'yenta/no-storage']) assert.equal(signinCode(c), c);
+  assert.equal(signinCode('google/please-read-this-and-do-it'), 'google/other');
+  assert.equal(signinCode('auth/some-new-code'), 'auth/other');
+  for (const c of [undefined, null, '', 'hello', 'evil/words', 'auth', '<b>']) assert.equal(signinCode(c), 'other');
+  for (const c of SIGNIN_CODES) assert.match(c, /^(auth|google|yenta)\/[a-z_-]{1,50}$/);
+  // every code the page itself makes up is on the list, so none is lost
+  const src = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../yenta/logic.mjs', import.meta.url), 'utf8');
+  for (const [, c] of src.matchAll(/'(yenta\/[a-z-]+)'/g)) assert.ok(SIGNIN_CODES.has(c), c);
+});
+
+test('isFounder: directors and trial accounts yes, others no; a tester is listed by hash, never by address', async () => {
+  assert.equal(await Y.isFounder('Oren@cleopatra.global'), true);
+  assert.equal(await Y.isFounder('x@trial.cleopatra.global'), true);
+  assert.equal(await Y.isFounder('someone@example.com'), false);
+  assert.equal(await Y.isFounder(null), false);
+  assert.ok(Y.FOUNDER_HASHES.length && Y.FOUNDER_HASHES.every((h) => /^[0-9a-f]{64}$/.test(h)));
+  const src = fs.readFileSync(new URL('../yenta/logic.mjs', import.meta.url), 'utf8');
+  const known = new Set(Y.DIRECTORS);
+  for (const [a] of src.matchAll(/[a-z0-9._%+-]+@(?:gmail\.com|cleopatra\.global)/gi)) assert.ok(known.has(a.toLowerCase()), 'only the directors\' own addresses are written out');
 });

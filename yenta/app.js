@@ -147,7 +147,8 @@ onAuthStateChanged(auth, async (user) => {
   if (a === 'denied' && joinWanted(location.search)) return askToJoin(user);
   if (a !== 'ask') { say(a === 'closed' ? 'הניסיון הסתיים, תודה! · This trial has ended. Thank you!' : `החשבון ${user.email} עוד לא מוזמן. · This account is not invited yet.`); $('out').hidden = $('other').hidden = false; return; }
   me = { user, name: director || guest.name.trim(), guest: !director };
-  $('gear').hidden = !(director || isFounder(user.email));
+  $('gear').hidden = !director;
+  if (!director) isFounder(user.email).then((yes) => { if (yes && me?.user === user) $('gear').hidden = false; });
   say(''); $('in').hidden = true; $('app').hidden = $('out').hidden = $('aboutbtn').hidden = false;
   if (!voiceChosen()) writing(true); // text first
   tel('screen', 'app');

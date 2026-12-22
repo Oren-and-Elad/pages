@@ -40,7 +40,6 @@ input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .qty{display:flex;align-items:center;gap:12px}.qty button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:1.3rem}
 .demo{background:#ffe4dc;color:#8a2c12;border-radius:10px;padding:10px;font-weight:700;text-align:center}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .ok{font-size:4rem;text-align:center}
 .ordno{font-size:1.4rem;font-weight:800;text-align:center;letter-spacing:1px;direction:ltr}
 small.note{color:var(--soft);display:block;margin-top:8px}
@@ -100,13 +99,9 @@ small.note{color:var(--soft);display:block;margin-top:8px}
 <section class="step" id="s-pay">
   <h2 data-t="y_title"></h2>
   <div class="demo" data-t="y_demo"></div>
-  <label for="cnum" data-t="y_num"></label><input id="cnum" inputmode="numeric" placeholder="4242 4242 4242 4242" autocomplete="off" dir="ltr">
-  <div class="two">
-    <div><label for="cexp" data-t="y_exp"></label><input id="cexp" placeholder="12/29" autocomplete="off" dir="ltr"></div>
-    <div><label for="ccvc">CVC</label><input id="ccvc" inputmode="numeric" placeholder="123" autocomplete="off" dir="ltr"></div>
-  </div>
+  <!-- a picture of a payment step: nothing here takes a card -->
+  <div class="card" id="democard"><div class="row"><span data-t="y_num"></span><span dir="ltr">4242 4242 4242 4242</span></div><div class="row"><span data-t="y_exp"></span><span dir="ltr">12/29</span></div></div>
   <div class="card"><div class="row total"><span data-t="total"></span><span id="payTotal"></span></div></div>
-  <div class="err" id="y-err"></div>
   <button class="btn" id="pay"></button>
   <button class="btn alt" data-go="order" data-t="back"></button>
 </section>
@@ -132,7 +127,7 @@ err_name:"נא לכתוב שם",err_theme:"נא לבחור עולם",back:"חז�
 p_lead:"תצוגה מקדימה של הספר",p_cta:"להזמין את הספר",p_edit:"לשנות פרטים",
 o_title:"הזמנה",o_format:"כריכה",o_qty:"כמות",o_sname:"שם מלא",o_saddr:"כתובת",o_scity:"עיר",o_sphone:"טלפון",o_cta:"למעבר לתשלום",
 err_ship:"נא למלא את כל פרטי המשלוח",soft:"כריכה רכה",hard:"כריכה קשה",books:"ספרים",shipping:"משלוח",total:"סה״כ",
-y_title:"תשלום",y_demo:"הדגמה בלבד — אין חיוב אמיתי",y_num:"מספר כרטיס",y_exp:"תוקף",pay:"לשלם",err_card:"נא למלא את פרטי הכרטיס (16 ספרות, תוקף, CVC)",
+y_title:"תשלום",y_demo:"הדגמה בלבד — אין חיוב אמיתי ואין צורך בכרטיס",y_num:"כרטיס לדוגמה",y_exp:"תוקף",pay:"לשלם",
 d_title:"ההזמנה התקבלה!",d_ordno:"מספר הזמנה",d_demo:"זו הדגמה — לא בוצע חיוב ולא תישלח חבילה.",d_again:"ליצור ספר נוסף",
 th:{adventure:"הרפתקה",space:"חלל",animals:"חיות",bedtime:"לילה טוב"},
 title:(n,t)=>`${n} ו${t==="space"?"המסע לכוכבים":t==="animals"?"חברי היער":t==="bedtime"?"ארץ החלומות":"המפה האבודה"}`,
@@ -149,7 +144,7 @@ err_name:"Please enter a name",err_theme:"Please pick a world",back:"Back",
 p_lead:"A preview of the book",p_cta:"Order this book",p_edit:"Change details",
 o_title:"Order",o_format:"Cover",o_qty:"Quantity",o_sname:"Full name",o_saddr:"Address",o_scity:"City",o_sphone:"Phone",o_cta:"Continue to payment",
 err_ship:"Please fill in all shipping details",soft:"Softcover",hard:"Hardcover",books:"Books",shipping:"Shipping",total:"Total",
-y_title:"Payment",y_demo:"Demo only — no real charge",y_num:"Card number",y_exp:"Expiry",pay:"Pay",err_card:"Please fill in the card (16 digits, expiry, CVC)",
+y_title:"Payment",y_demo:"Demo only — no real charge, no card needed",y_num:"Sample card",y_exp:"Expiry",pay:"Pay",
 d_title:"Order received!",d_ordno:"Order number",d_demo:"This is a demo — no charge was made and nothing will ship.",d_again:"Create another book",
 th:{adventure:"Adventure",space:"Space",animals:"Animals",bedtime:"Bedtime"},
 title:(n,t)=>`${n} and ${t==="space"?"the Trip to the Stars":t==="animals"?"the Forest Friends":t==="bedtime"?"the Land of Dreams":"the Lost Map"}`,
@@ -199,8 +194,7 @@ $("make").onclick=()=>{const l=L();if(!$("name").value.trim())return $("c-err").
 $("qminus").onclick=()=>{if(S.qty>1){S.qty--;render();}};
 $("qplus").onclick=()=>{if(S.qty<10){S.qty++;render();}};
 $("toPay").onclick=()=>{if(["sname","saddr","scity","sphone"].some(id=>!$(id).value.trim()))return $("o-err").textContent=L().err_ship;$("o-err").textContent="";S.orderTotal=total();$("payTotal").textContent=money(S.orderTotal);render();show("pay");};
-$("pay").onclick=()=>{const num=$("cnum").value.replace(/\D/g,"");if(num.length!==16||!/^\d{2}\/\d{2}$/.test($("cexp").value.trim())||!/^\d{3,4}$/.test($("ccvc").value.trim()))return $("y-err").textContent=L().err_card;$("y-err").textContent="";
-  $("ordno").textContent="HB-"+Date.now().toString().slice(-6)+"-"+Math.floor(Math.random()*90+10);["cnum","cexp","ccvc"].forEach(id=>$(id).value="");show("done");renderDone();};
+$("pay").onclick=()=>{$("ordno").textContent="HB-"+Date.now().toString().slice(-6)+"-"+Math.floor(Math.random()*90+10);show("done");renderDone();};
 $("again").onclick=()=>location.reload();
 render();
 </script>

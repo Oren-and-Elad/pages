@@ -403,8 +403,14 @@ export const TEXT = {
 // checks again and answers `⚙️ ✓ [settings:{…}]` (both lines are plumbing, never shown in the talk).
 export const PH_MARK = /\s*\[ph:(ph_session_[A-Za-z0-9_-]{8,300})\|([a-z0-9-]{3,64})\]/;
 export const phKey = (text) => { const m = PH_MARK.exec(String(text || '')); return m ? { token: m[1], agent: m[2] } : null; };
-export const FOUNDERS = ['oren001@gmail.com', 'oren@cleopatra.global', 'elad.shultz@gmail.com', 'eranhor@gmail.com'];
-export const isFounder = (email) => { const e = String(email || '').toLowerCase(); return FOUNDERS.includes(e) || /@trial\.cleopatra\.global$/.test(e); };
+// A tester who is not a director is listed by the SHA-256 of their address: this file is public.
+export const FOUNDER_HASHES = ['005a874ad68b017614057a2d76e0e91d2bef4267b8e5f6c664acf6951f74bf52'];
+export async function isFounder(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (isDirectorEmail(e) || /@trial\.cleopatra\.global$/.test(e)) return true;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(e)));
+  return FOUNDER_HASHES.includes(Array.from(h, (b) => b.toString(16).padStart(2, '0')).join(''));
+}
 const SET_MARK = /\[settings:(\{[\s\S]*\})\]/;
 // latestSettings — the newest settings answer among this person's rows, parsed, or null.
 export function latestSettings(rows, uid) {
@@ -572,14 +578,30 @@ export function readReturn(hash, saved, nowMs = Date.now()) {
   return { idToken, search: typeof saved.search === 'string' ? saved.search : '' };
 }
 // signinFailDoc — one failed sign-in, logged BEFORE anyone is signed in, so it has no account and no email: the store is
-// cleo2's guest-telemetry (firestore.rules telemetryShapeOk allow an unauthenticated create of exactly these keys;
-// event `signin-fail` is never turned into a room message). detail: `<popup|redirect> <device> <error code>`.
+// cleo2's guest-telemetry, which takes exactly these keys. detail: `<popup|redirect> <device> <error code>`, the code
+// one of a fixed list (SIGNIN_CODES).
+export const SIGNIN_CODES = new Set([
+  ...['account-exists-with-different-credential', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
+    'argument-error', 'internal-error', 'invalid-api-key', 'invalid-credential', 'invalid-oauth-client-id', 'missing-or-invalid-nonce',
+    'network-request-failed', 'operation-not-allowed', 'operation-not-supported-in-this-environment', 'popup-blocked',
+    'popup-closed-by-user', 'quota-exceeded', 'timeout', 'too-many-requests', 'unauthorized-domain', 'user-cancelled',
+    'user-disabled', 'user-token-expired', 'web-storage-unsupported'].map((c) => `auth/${c}`),
+  ...['access_denied', 'interaction_required', 'invalid_request', 'login_required', 'server_error', 'temporarily_unavailable',
+    'unauthorized_client'].map((c) => `google/${c}`),
+  ...['state-mismatch', 'return-too-late', 'nonce-mismatch', 'wrong-audience', 'no-storage'].map((c) => `yenta/${c}`),
+]);
+// signinCode — the code when it is a known one, else which side it came from (`auth/other`), else `other`
+export function signinCode(code) {
+  const c = String(code || '');
+  if (SIGNIN_CODES.has(c)) return c;
+  const side = (/^(auth|google|yenta)\//.exec(c) || [])[1];
+  return side ? `${side}/other` : 'other';
+}
 export function signinFailDoc({ id, at, session, way, dev, code }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(id)) || !/^[0-9a-f]{16,32}$/.test(String(session))) return null;
   const w = way === 'redirect' ? 'redirect' : 'popup';
   const d = /^(iphone|android|desktop|other)-(app|browser)$/.test(String(dev)) ? dev : 'other';
-  const c = /^[a-z]{2,12}\/[a-z0-9_-]{1,60}$/.test(String(code)) ? code : 'other'; // a code only, never a message
-  return { id, at, link: 'yenta', event: 'signin-fail', session, detail: `${w} ${d} ${c}`, email: null };
+  return { id, at, link: 'yenta', event: 'signin-fail', session, detail: `${w} ${d} ${signinCode(code)}`, email: null };
 }
 export const GUEST_TEL_STORE = 'guest-telemetry';
 
