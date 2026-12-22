@@ -19,7 +19,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 22
-      # A pull request is also checked by main's copy of the check, so loosening the check and using it takes two.
+      # A pull request is also checked by main's copy of the check. It can still edit this file: what enforces the check is
+      # a branch rule on main that requires it.
       - name: Check with main's copy
         if: github.event_name == 'pull_request'
         env:
