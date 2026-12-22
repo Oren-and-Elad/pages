@@ -586,7 +586,7 @@ export function readReturn(hash, saved, nowMs = Date.now()) {
 // cleo2's guest-telemetry, which takes exactly these keys. detail: `<popup|redirect> <device> <error code>`, the code
 // one of a fixed list (SIGNIN_CODES).
 export const SIGNIN_CODES = new Set([
-  ...['account-exists-with-different-credential', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
+  ...['account-exists-with-different-credential', 'admin-restricted-operation', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
     'argument-error', 'internal-error', 'invalid-api-key', 'invalid-credential', 'invalid-oauth-client-id', 'missing-or-invalid-nonce',
     'network-request-failed', 'operation-not-allowed', 'operation-not-supported-in-this-environment', 'popup-blocked',
     'popup-closed-by-user', 'quota-exceeded', 'timeout', 'too-many-requests', 'unauthorized-domain', 'user-cancelled',

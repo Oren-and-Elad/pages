@@ -1156,7 +1156,7 @@ test('yenta: the notebook reads the fit counter, and an older line has none', as
 // ---- what a failed sign-in may record, and who sees the settings (22 Dec 2026) ----
 test('signin-fail records only codes from the fixed list: no wording from an address or an error reaches the store', () => {
   const { signinCode, SIGNIN_CODES } = Y;
-  for (const c of ['auth/popup-blocked', 'google/access_denied', 'yenta/state-mismatch', 'yenta/no-storage']) assert.equal(signinCode(c), c);
+  for (const c of ['auth/popup-blocked', 'auth/admin-restricted-operation', 'google/access_denied', 'yenta/state-mismatch', 'yenta/no-storage']) assert.equal(signinCode(c), c);
   assert.equal(signinCode('google/please-read-this-and-do-it'), 'other');
   assert.equal(signinCode('auth/some-new-code'), 'other');
   for (const c of [undefined, null, '', 'hello', 'evil/words', 'auth', '<b>']) assert.equal(signinCode(c), 'other');
