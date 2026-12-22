@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d0f14">
 <title>Cleo · Voice sandbox</title>
 <style>
@@ -52,7 +53,7 @@
 <details id="settings">
   <summary>הגדרות</summary>
   <div class="panel">
-    <div class="row"><label>מפתח</label><input id="key" type="password" placeholder="נשמר רק בטלפון הזה" autocomplete="off"><button class="small" id="saveKey" style="flex:0 0 auto">שמור</button></div>
+    <div class="row"><label>מפתח</label><input id="key" style="min-width:0" type="password" placeholder="נשאר רק עד שהדף נסגר" autocomplete="off"><button class="small" id="saveKey" style="flex:0 0 auto">אישור</button></div>
     <div class="row"><label>קול</label><select id="voice"><option>marin</option><option>cedar</option><option>alloy</option><option>ash</option><option>ballad</option><option>coral</option><option>echo</option><option>sage</option><option>shimmer</option><option>verse</option></select></div>
     <div class="row"><label>מהירות</label><input id="speed" type="range" min="0.7" max="1.5" step="0.05" value="1.1"><span id="speedV" style="min-width:36px">1.1</span></div>
     <div class="row"><label>חדר</label><select id="roomSel"><option>Cleo</option><option>Boss</option><option>Brickwise</option><option>GSA</option><option>Feldman</option></select></div>

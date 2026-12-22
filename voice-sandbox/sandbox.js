@@ -1,12 +1,15 @@
 // voice-sandbox/sandbox.js — Cleo's voice sandbox (Oren, 4 Nov 2026): a phone page that talks live with OpenAI's
 // Realtime model over WebRTC, for fast iteration on how Cleo's voice feels, outside the console and its CI.
-// The OpenAI key is typed once on the phone and kept in that phone's localStorage only; it is never in this repo
-// (the Pages check refuses anything shaped like a key). The page mints a short-lived client secret with it, then
-// opens the call with that secret. Interrupting mid-reply is the model's own server VAD. No company data here:
+// The OpenAI key is typed on the phone and held in this tab's memory only, gone when the page closes or reloads: every
+// page here shares one origin, so nothing written to storage would be this page's own. A key an older version saved is
+// deleted on load. It is never in this repo (the Pages check refuses anything shaped like a key). The page mints a
+// short-lived client secret with it, then opens the call with that secret. Interrupting mid-reply is the model's own server VAD. No company data here:
 // this Cleo knows only what she is told in INSTRUCTIONS.
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'voiceSandbox.openaiKey';
+const OLD_KEY = 'voiceSandbox.openaiKey';
+localStorage.removeItem(OLD_KEY);
+let openaiKey = '';
 const PREFS = 'voiceSandbox.prefs';
 const MODEL = 'gpt-realtime';
 const COLORS = ['#c9a46a', '#7aa7ff', '#ff8a8a', '#7fdcb0', '#c79bff', '#f2f2f2'];
@@ -28,11 +31,10 @@ const setStatus = (s) => { $('status').textContent = s; };
 const hint = (s) => { $('hint').textContent = s; };
 
 // ── settings ─────────────────────────────────────────────────────────────────────────────────────────────────────
-$('key').value = localStorage.getItem(KEY) ? '••••••••' : '';
 $('saveKey').onclick = () => {
   const v = $('key').value.trim();
   if (!v || v.startsWith('•')) return;
-  localStorage.setItem(KEY, v); $('key').value = '••••••••'; hint('המפתח נשמר בטלפון הזה');
+  openaiKey = v; $('key').value = '••••••••'; hint('המפתח מוכן, עד שהדף נסגר');
 };
 $('voice').value = prefs.voice;
 $('voice').onchange = (e) => { prefs.voice = e.target.value; savePrefs(); if (pc) hint('הקול החדש יתחיל בשיחה הבאה'); };
@@ -73,7 +75,7 @@ async function mintSecret(key) {
 }
 
 async function start() {
-  const key = localStorage.getItem(KEY);
+  const key = openaiKey;
   if (!key) { $('settings').open = true; hint('צריך קודם להדביק את המפתח בהגדרות'); return; }
   setStatus('מתחבר…'); hint('');
   try {

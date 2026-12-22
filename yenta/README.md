@@ -78,8 +78,8 @@ address's #fragment, the page checks the state and nonce it saved and hands the 
 option 5 (https://firebase.google.com/docs/auth/web/redirect-best-practices). It depends on the OAuth web client
 (Google Cloud, cleo2-1812b) listing origin `https://oren-and-elad.github.io` and redirect
 `https://oren-and-elad.github.io/pages/yenta/`, added 4 Dec 2026. Every failed sign-in is ONE anonymous record in
-cleo2's `guest-telemetry` (link `yenta`, event `signin-fail`, detail `<popup|redirect> <device> <error code>`, no
-account, no email): read it with `node kernel2/tools/guest-telemetry.mjs --link yenta --json`. `logic.mjs`
+cleo2's `guest-telemetry` (link `yenta`, event `signin-fail`, detail `<popup|redirect> <device> <error code>`, the
+code one of `SIGNIN_CODES` or `<side>/other`, so no free text; no account, no email): read it with `node kernel2/tools/guest-telemetry.mjs --link yenta --json`. `logic.mjs`
 `signinWay`/`googleAuthUrl`/`readReturn`/`signinFailDoc`, tests in tests/yenta.test.mjs.
 
 **A call that does not open (Oren, 4 Dec 2026, #mait).** When OpenAI refuses the call, the page writes one telemetry

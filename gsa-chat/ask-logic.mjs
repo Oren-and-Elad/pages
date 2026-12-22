@@ -186,10 +186,17 @@ function splitBody(t) {
     const s = sources[sources.length - 1]; const x = line.trim();
     if (!s || !x) continue;
     const l = x.match(/^↗\s*(.*?)\s*(https:\/\/\S+)$/);
-    if (l) s.link = { text: l[1] || 'Open link', url: l[2] };
+    if (l) { if (linkOk(l[2])) s.link = { text: l[1] || 'Open link', url: l[2] }; }
     else if (/^“.*”$/.test(x)) s.quote = x.slice(1, -1); else s.where = x;
   }
   return { answer: t.slice(0, i).trim(), sources };
+}
+
+// linkOk — an answer's link is drawn only when it opens an official NSW site (Caselaw, the Planning Portal, a council);
+// any other address in an answer is left out, never made clickable.
+export function linkOk(url) {
+  let u; try { u = new URL(String(url || '')); } catch { return false; }
+  return u.protocol === 'https:' && !u.username && !u.password && !u.port && /(^|\.)nsw\.gov\.au$/.test(u.hostname);
 }
 
 // ── who may ask in a chat room (ADR-2611030930gc) ──
@@ -384,7 +391,7 @@ export function resultCard(s = {}) {
   const meta = cut < 0 ? [] : head.slice(cut + 3).split(' · ').map((x) => x.trim()).filter(Boolean);
   const parts = title.split(' · ').map((x) => x.trim());
   const base = { where: String(s.where ?? ''), quote: String(s.quote ?? ''),
-    ...(/^https:\/\//.test(s.link?.url || '') ? { link: { text: String(s.link.text || 'Open link'), url: s.link.url } } : {}) };
+    ...(linkOk(s.link?.url) ? { link: { text: String(s.link.text || 'Open link'), url: s.link.url } } : {}) };
   // a line before the cards ("Job 25829 · DA37/2026/1 — lga: …", until 3 Nov 2026) is a plain card, not a council and a tag
   if (parts.length < 2 || !meta.length || /^Job /.test(parts[0])) return { ...base, council: '', place: title, key: '', status: '', tone: '', facts: [], note: meta.join(' · ') };
   const facts = []; const note = []; let use = '';
