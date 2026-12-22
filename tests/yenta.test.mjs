@@ -342,7 +342,7 @@ test('sign-in in the installed app: Google redirect back to this page, state + n
   const f = Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: new Date(), session: '0123456789abcdef', way: 'redirect', dev: 'android-app', code: 'auth/network-request-failed <x@y.z>' });
   assert.deepEqual(Object.keys(f).sort(), ['at', 'detail', 'email', 'event', 'id', 'link', 'session']);
   assert.equal(f.email, null); assert.equal(f.link, 'yenta'); assert.equal(f.event, 'signin-fail');
-  assert.equal(f.detail, 'redirect android-app auth/other');
+  assert.equal(f.detail, 'redirect android-app other');
   assert.equal(Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: 1, session: '0123456789abcdef', way: 'popup', dev: 'iphone-app', code: 'auth/network-request-failed' }).detail, 'popup iphone-app auth/network-request-failed');
   assert.equal(Y.signinFailDoc({ id: 'bad', session: '0123456789abcdef' }), null);
 });
@@ -1156,9 +1156,9 @@ test('yenta: the notebook reads the fit counter, and an older line has none', as
 // ---- what a failed sign-in may record, and who sees the settings (22 Dec 2026) ----
 test('signin-fail records only codes from the fixed list: no wording from an address or an error reaches the store', () => {
   const { signinCode, SIGNIN_CODES } = Y;
-  for (const c of ['auth/popup-blocked', 'google/access_denied', 'yenta/state-mismatch', 'yenta/no-storage']) assert.equal(signinCode(c), c);
-  assert.equal(signinCode('google/please-read-this-and-do-it'), 'google/other');
-  assert.equal(signinCode('auth/some-new-code'), 'auth/other');
+  for (const c of ['auth/popup-blocked', 'auth/admin-restricted-operation', 'google/access_denied', 'yenta/state-mismatch', 'yenta/no-storage']) assert.equal(signinCode(c), c);
+  assert.equal(signinCode('google/please-read-this-and-do-it'), 'other');
+  assert.equal(signinCode('auth/some-new-code'), 'other');
   for (const c of [undefined, null, '', 'hello', 'evil/words', 'auth', '<b>']) assert.equal(signinCode(c), 'other');
   for (const c of SIGNIN_CODES) assert.match(c, /^(auth|google|yenta)\/[a-z_-]{1,50}$/);
   // every code the page itself makes up is on the list, so none is lost
@@ -1175,4 +1175,30 @@ test('isFounder: directors and trial accounts yes, others no; a tester is listed
   const src = fs.readFileSync(new URL('../yenta/logic.mjs', import.meta.url), 'utf8');
   const known = new Set(Y.DIRECTORS);
   for (const [a] of src.matchAll(/[a-z0-9._%+-]+@(?:gmail\.com|cleopatra\.global)/gi)) assert.ok(known.has(a.toLowerCase()), 'only the directors\' own addresses are written out');
+});
+
+test('a refused join tells a password sign-in to use Google, in the page\'s language; every other failure says try again', () => {
+  const line = (code, how, lang) => Y.oneLang(Y.joinFailLine(code, how), lang);
+  assert.equal(line('permission-denied', 'password', 'en'), 'To join, sign in with Google, using the button above.');
+  assert.equal(line('permission-denied', 'password', 'he'), 'כדי להצטרף צריך להיכנס עם Google, בכפתור למעלה.');
+  for (const [code, how] of [['permission-denied', 'google.com'], ['permission-denied', ''], ['unavailable', 'password'], [undefined, 'password'], [undefined, undefined]]) {
+    assert.equal(line(code, how, 'en'), 'Joining failed, try again in a moment.');
+    assert.equal(line(code, how, 'he'), 'ההצטרפות לא הצליחה. נסו שוב בעוד רגע.');
+  }
+  // only a refused ask reaches it: a guest already let in never asks, and an accepted ask goes on to wait as before
+  const src = fs.readFileSync(new URL('../yenta/app.js', import.meta.url), 'utf8');
+  assert.equal(src.split('joinFailLine(').length, 2, 'said in one place');
+  assert.match(src, /await setDoc\(doc\(db, TEL_STORE, d\.id\), d\); \} catch \(e\) \{\n\s+const how = await user\.getIdTokenResult\(\)\.then\(\(t\) => t\.signInProvider, \(\) => ''\);/);
+});
+
+test('every failed sign-in is recorded as way, device and one listed code or plain `other`', () => {
+  const detail = (way, dev, code) => Y.signinFailDoc({ id: '12345678-1234-1234-1234-123456789abc', at: 1, session: '0123456789abcdef', way, dev, code }).detail;
+  const form = /^(popup|redirect) ((iphone|android|desktop|other)-(app|browser)|other) (\S+)$/;
+  for (const way of ['popup', 'redirect', undefined]) for (const dev of ['iphone-app', 'android-browser', 'desktop-browser', 'other-app', 'a fridge', undefined]) {
+    for (const code of [...Y.SIGNIN_CODES, 'auth/some-new-code', 'google/new_error', 'yenta/x', 'auth/other', '', undefined]) {
+      const d = detail(way, dev, code); const m = form.exec(d);
+      assert.ok(m && d.length <= 120, d);
+      assert.equal(m[5], Y.SIGNIN_CODES.has(code) ? code : 'other');
+    }
+  }
 });

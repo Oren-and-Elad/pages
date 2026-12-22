@@ -38,6 +38,11 @@ export const waUrl = (t) => `https://wa.me/?text=${encodeURIComponent(String(t |
 // (proto wainvite-logic inviteGate) holds the rules: the form first, at most 3 open or used links; directors and test logins unlimited.
 export const mayWaInvite = (email) => /@/.test(String(email || ''));
 export const JOIN_WAIT_MS = 90000;
+// joinFailLine — what a failed ask to join says. `provider` is how this sign-in was made (the token's signInProvider): a
+// refusal for a password sign-in means joining takes Google, so trying again cannot help; anything else may pass.
+export const joinFailLine = (code, provider) => (code === 'permission-denied' && provider === 'password'
+  ? 'כדי להצטרף צריך להיכנס עם Google, בכפתור למעלה. · To join, sign in with Google, using the button above.'
+  : 'ההצטרפות לא הצליחה. נסו שוב בעוד רגע. · Joining failed, try again in a moment.');
 
 // message — the one doc a message becomes (firestore.rules: a guest's carries `guest: true`); createdAt is added by the page.
 export function message({ name, uid, email, text, guest = false }) {
@@ -581,7 +586,7 @@ export function readReturn(hash, saved, nowMs = Date.now()) {
 // cleo2's guest-telemetry, which takes exactly these keys. detail: `<popup|redirect> <device> <error code>`, the code
 // one of a fixed list (SIGNIN_CODES).
 export const SIGNIN_CODES = new Set([
-  ...['account-exists-with-different-credential', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
+  ...['account-exists-with-different-credential', 'admin-restricted-operation', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
     'argument-error', 'internal-error', 'invalid-api-key', 'invalid-credential', 'invalid-oauth-client-id', 'missing-or-invalid-nonce',
     'network-request-failed', 'operation-not-allowed', 'operation-not-supported-in-this-environment', 'popup-blocked',
     'popup-closed-by-user', 'quota-exceeded', 'timeout', 'too-many-requests', 'unauthorized-domain', 'user-cancelled',
@@ -590,13 +595,8 @@ export const SIGNIN_CODES = new Set([
     'unauthorized_client'].map((c) => `google/${c}`),
   ...['state-mismatch', 'return-too-late', 'nonce-mismatch', 'wrong-audience', 'no-storage'].map((c) => `yenta/${c}`),
 ]);
-// signinCode — the code when it is a known one, else which side it came from (`auth/other`), else `other`
-export function signinCode(code) {
-  const c = String(code || '');
-  if (SIGNIN_CODES.has(c)) return c;
-  const side = (/^(auth|google|yenta)\//.exec(c) || [])[1];
-  return side ? `${side}/other` : 'other';
-}
+// signinCode — the code when it is on the list, else plain `other`, so every failed sign-in is recorded in a form the store takes
+export const signinCode = (code) => (SIGNIN_CODES.has(String(code || '')) ? String(code) : 'other');
 export function signinFailDoc({ id, at, session, way, dev, code }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(id)) || !/^[0-9a-f]{16,32}$/.test(String(session))) return null;
   const w = way === 'redirect' ? 'redirect' : 'popup';
