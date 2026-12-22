@@ -4,7 +4,10 @@
 // It fails when:
 //   • an .html file is empty or is not an HTML document (no <!doctype html> and no <html>);
 //   • a page links to a file in this repo that does not exist (href/src, relative or /pages/-rooted);
-//   • any file carries something shaped like a secret (an API key, a GitHub token, a private key);
+//   • any file (every text file, whatever its extension, dotfiles included) carries something shaped like a secret
+//     (an API key, a GitHub token, a private key, a signed token);
+//   • a page loads a script from a host that is not on SCRIPT_HOSTS;
+//   • a service worker is added outside SW_FILES: one at the root would keep serving every page here after a revert;
 //   • any file is larger than 10 MB (GitHub Pages serves this repo as-is; a big file is a mistake).
 // Run: `node .github/check-pages.mjs [repoRoot]`. Exit 0 = clean, 1 = findings (each printed on its own line).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
@@ -13,11 +16,28 @@ import path from 'node:path';
 const ROOT = path.resolve(process.argv[2] || '.');
 const SITE_PREFIX = '/pages/'; // GitHub Pages serves this repo at https://oren-and-elad.github.io/pages/
 const MAX_BYTES = 10 * 1024 * 1024;
-const TEXT_EXT = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.json', '.md', '.txt', '.svg', '.xml', '.yml', '.yaml']);
-const SECRET_RES = [
-  /sk-ant-[A-Za-z0-9_-]{20,}/, /\bgh[opsu]_[A-Za-z0-9]{30,}/, /\bgithub_pat_[A-Za-z0-9_]{30,}/,
-  /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bsk-[A-Za-z0-9]{40,}/,
+// Files that are not text. Everything else is read, so a .env, .py, .toml or a file with no extension is not missed.
+const BINARY_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf', '.pdf', '.mp3', '.m4a', '.mp4', '.webm', '.zip']);
+export const SECRET_RES = [
+  /sk-ant-[A-Za-z0-9_-]{20,}/, /\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}/, /\bsk-[A-Za-z0-9]{40,}/,
+  /\bgh[oprsu]_[A-Za-z0-9]{30,}/, /\bgithub_pat_[A-Za-z0-9_]{30,}/, /\bglpat-[A-Za-z0-9_-]{20,}/,
+  /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bxox[abeoprs]-[A-Za-z0-9-]{20,}/, /hooks\.slack\.com\/services\/[A-Za-z0-9/]{20,}/,
+  /\b[rs]k_live_[A-Za-z0-9]{16,}/, /\bwhsec_[A-Za-z0-9]{24,}/,
+  /\bGOCSPX-[A-Za-z0-9_-]{20,}/, /\b1\/\/0[A-Za-z0-9_-]{30,}/, /\bya29\.[A-Za-z0-9_-]{30,}/,
+  /\bvc[aprk]_[A-Za-z0-9]{24,}/, /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/,
+  /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20,}/,
 ];
+// A Google web key names a Firebase project to the browser and is public by design, but only in the files that use one.
+const GOOGLE_KEY = /\bAIza[A-Za-z0-9_-]{35}/;
+const GOOGLE_KEY_FILES = /^(?:gsa-chat\/firebase-config\.mjs|gsa-team\/firebase-config\.mjs|yenta\/app\.js|(?:thread|voice)-sim\/(?:index\.html|dashboard\.js))$/;
+const SCRIPT_HOSTS = new Set(['www.gstatic.com', 'www.googletagmanager.com']);
+const SCRIPT_REFS = [/<script\b[^>]*?\ssrc\s*=\s*["']?((?:https?:)?\/\/[^"'\s>]+)/gi, /\b(?:from|import)\s*\(?\s*["'`]((?:https?:)?\/\/[^"'`\s]+)/g];
+const SCRIPT_EXT = new Set(['.html', '.htm', '.js', '.mjs']);
+const SW_FILES = new Set(['yenta/sw.js']);
+const SW_REGISTER = /serviceWorker\s*\.\s*register\s*\(/;
+const SW_REGISTER_FILES = new Set(['yenta/app.js', 'thread-sim/index.html', 'voice-sim/index.html']); // the simulators' copy has no worker to register
+const SW_NAME = /(?:^|\/)(?:sw|service-?worker|firebase-messaging-sw)\.m?js$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
 
 function walk(dir, out = []) {
@@ -53,9 +73,17 @@ export function checkRepo(root = ROOT) {
     const size = statSync(file).size;
     if (size > MAX_BYTES) findings.push(`${rel}: ${(size / 1048576).toFixed(1)} MB is over the 10 MB limit`);
     const ext = path.extname(file).toLowerCase();
-    if (!TEXT_EXT.has(ext)) continue;
+    const posix = rel.split(path.sep).join('/');
+    if (SW_NAME.test(posix) && !SW_FILES.has(posix)) findings.push(`${rel}: a service worker is allowed only at ${[...SW_FILES].join(', ')}`);
+    if (BINARY_EXT.has(ext)) continue;
     const text = readFileSync(file, 'utf8');
     for (const re of SECRET_RES) if (re.test(text)) findings.push(`${rel}: carries something shaped like a secret (${re.source.slice(0, 24)}…)`);
+    if (GOOGLE_KEY.test(text) && !GOOGLE_KEY_FILES.test(posix)) findings.push(`${rel}: carries a Google API key outside the files that use the public web key`);
+    if (SCRIPT_EXT.has(ext) && !posix.startsWith('tests/') && SW_REGISTER.test(text) && !SW_REGISTER_FILES.has(posix)) findings.push(`${rel}: registers a service worker; only yenta/app.js may`);
+    if (SCRIPT_EXT.has(ext) && !posix.startsWith('tests/')) for (const re of SCRIPT_REFS) for (const m of text.matchAll(re)) {
+      let host = ''; try { host = new URL(m[1], 'https://x.invalid').host; } catch { /* reported as unknown */ }
+      if (!SCRIPT_HOSTS.has(host)) findings.push(`${rel}: loads a script from ${host || m[1]}, which is not on the allowed list`);
+    }
     if (ext !== '.html' && ext !== '.htm') continue;
     if (!text.trim()) { findings.push(`${rel}: the page is empty`); continue; }
     if (!/<!doctype html|<html[\s>]/i.test(text)) findings.push(`${rel}: not an HTML document (no <!doctype html> or <html>)`);
