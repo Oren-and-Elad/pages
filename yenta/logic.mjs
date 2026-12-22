@@ -578,9 +578,8 @@ export function readReturn(hash, saved, nowMs = Date.now()) {
   return { idToken, search: typeof saved.search === 'string' ? saved.search : '' };
 }
 // signinFailDoc — one failed sign-in, logged BEFORE anyone is signed in, so it has no account and no email: the store is
-// cleo2's guest-telemetry (firestore.rules telemetryShapeOk allow an unauthenticated create of exactly these keys;
-// event `signin-fail` is never turned into a room message). detail: `<popup|redirect> <device> <error code>`, the code one
-// of SIGNIN_CODES: the store is read by people and tools, so nothing a visitor or an address can word ever reaches it.
+// cleo2's guest-telemetry, which takes exactly these keys. detail: `<popup|redirect> <device> <error code>`, the code
+// one of a fixed list (SIGNIN_CODES).
 export const SIGNIN_CODES = new Set([
   ...['account-exists-with-different-credential', 'cancelled-popup-request', 'credential-already-in-use', 'app-not-authorized',
     'argument-error', 'internal-error', 'invalid-api-key', 'invalid-credential', 'invalid-oauth-client-id', 'missing-or-invalid-nonce',

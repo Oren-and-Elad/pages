@@ -1,8 +1,7 @@
 // voice-sandbox/sandbox.js — Cleo's voice sandbox (Oren, 4 Nov 2026): a phone page that talks live with OpenAI's
 // Realtime model over WebRTC, for fast iteration on how Cleo's voice feels, outside the console and its CI.
-// The OpenAI key is typed on the phone and held in this tab's memory only, gone when the page closes or reloads: every
-// page here shares one origin, so nothing written to storage would be this page's own. A key an older version saved is
-// deleted on load. It is never in this repo (the Pages check refuses anything shaped like a key). The page mints a
+// The OpenAI key is typed on the phone and held in this tab's memory only.
+// It is never in this repo (the Pages check refuses anything shaped like a key). The page mints a
 // short-lived client secret with it, then opens the call with that secret. Interrupting mid-reply is the model's own server VAD. No company data here:
 // this Cleo knows only what she is told in INSTRUCTIONS.
 
