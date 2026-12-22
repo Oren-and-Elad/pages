@@ -2,6 +2,8 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<!-- what this page may load and talk to; an edited inline script needs its new hash here (tests/yenta-policy.test.mjs prints it) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-79rnEEg3X022M2/z6K/w40DTvZ8MT9fTepvrRmJGYxI=' 'sha256-U7kGfVt5BzL2s1ac/gdHlPs0t323H8zs5LPZAH+80fk=' https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.openai.com wss://api.phonic.ai wss://api.elevenlabs.io; frame-src https://cleo2-1812b.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FBF3E4">
