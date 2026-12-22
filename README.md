@@ -6,7 +6,11 @@ One folder per page: `start-v4/` → https://oren-and-elad.github.io/pages/start
 
 How a change gets here: a pull request, then `main`. Every pull request runs **Pages · Check**
 (`.github/workflows/check.yml` → `npm run check` → `.github/check-pages.mjs`): every page is an HTML document, every
-link into this repo resolves, nothing is shaped like a secret, no file is over 10 MB. Cleo's build rooms open those
+link into this repo resolves, nothing is shaped like a secret, no file is over 10 MB, scripts load only from the
+hosts the check lists, and no service worker is added outside `yenta/` (one at the root would keep serving every page
+here after a revert). Main's copy of the check runs on a pull request too, then `npm test` (every test but the two that
+need a browser). A pull request can edit the workflow itself, so what enforces the check is a branch rule on `main` that
+requires it, not these files. Cleo's build rooms open those
 pull requests themselves and merge them when the check is green (cleo2 `build.targets.pages-build`, ADR in
 `cleo2/docs/decisions/`). Run `npm run check` before you commit.
 
