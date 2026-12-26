@@ -1106,3 +1106,10 @@ export function typed(parts, ms) {
   }
   return { shown: out, dots: false, done: true };
 }
+
+// foldTap — a voice-interview, short-call or voice-settings tap repeated with the same line within 60 seconds is one
+// tap: the page sends it once, so the room never gets a run of identical director lines (retro 4 Dec 2026 #2, yenta
+// threads aas2Qps6, Y7OieRzW). Typed chat is never folded. `last` is { text, at } of the previous sent tap, or null.
+export const FOLD_MS = 60_000;
+export const isTapLine = (t) => t === INTERVIEW_START || t === SHORT_START || /^settings(\?|:)/.test(String(t || ''));
+export const foldTap = (last, text, now) => !!(last && isTapLine(text) && last.text === text && now - last.at >= 0 && now - last.at < FOLD_MS);

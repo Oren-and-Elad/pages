@@ -1202,3 +1202,17 @@ test('every failed sign-in is recorded as way, device and one listed code or pla
     }
   }
 });
+
+test('foldTap: an identical interview / settings tap within 60s folds into one; typed chat never folds', () => {
+  const t0 = 1_000_000;
+  const last = { text: Y.INTERVIEW_START, at: t0 };
+  assert.equal(Y.foldTap(null, Y.INTERVIEW_START, t0), false);
+  assert.equal(Y.foldTap(last, Y.INTERVIEW_START, t0 + 59_999), true);
+  assert.equal(Y.foldTap(last, Y.INTERVIEW_START, t0 + 60_000), false);
+  assert.equal(Y.foldTap(last, Y.SHORT_START, t0 + 1000), false);
+  const s = 'settings:{"provider":"openai","voice":{"openai":"marin"}}';
+  assert.equal(Y.foldTap({ text: s, at: t0 }, s, t0 + 5000), true);
+  assert.equal(Y.foldTap({ text: s, at: t0 }, s.replace('marin', 'cedar'), t0 + 5000), false);
+  assert.equal(Y.foldTap({ text: 'settings?', at: t0 }, 'settings?', t0 + 5000), true);
+  assert.equal(Y.foldTap({ text: 'hi', at: t0 }, 'hi', t0 + 1000), false);
+});
